@@ -1,0 +1,72 @@
+
+# ==========================
+# Python
+# ==========================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+
+# ==========================
+# Virtual environments
+# ==========================
+.venv/
+venv/
+env/
+
+# ==========================
+# Environment variables
+# ==========================
+.env
+.env.*
+!.env.example
+*.env
+
+# ==========================
+# Secrets and credentials
+# ==========================
+*.pem
+*.key
+*.crt
+secrets/
+credentials/
+
+# ==========================
+# Log files
+# ==========================
+*.log
+logs/
+
+# ==========================
+# IDE and editors
+# ==========================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ==========================
+# Operating system
+# ==========================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================
+# Testing and coverage
+# ==========================
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ==========================
+# Temporary files
+# ==========================
+*.tmp
+*.bak
+*.old

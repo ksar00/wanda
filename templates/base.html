@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}W.A.N.D.A.{% endblock title %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% block head %}{% endblock head %}
+</head>
+<body>
+
+<nav class="topbar">
+    <a href="/" class="brand">W.A.N.D.A.</a>
+    <div class="nav-links">
+        <a href="/">Forside</a>
+        {% if session.get('user') %}
+            <a href="/dashboard">Overblik</a>
+            <a href="/logout">Log ud</a>
+        {% else %}
+            <a href="/login">Log ind</a>
+        {% endif %}
+    </div>
+</nav>
+
+{% block content %}{% endblock content %}
+
+<footer class="footer">W.A.N.D.A. Wellness Assistant for Nursing, Drugs and Access</footer>
+
+</body>
+</html>

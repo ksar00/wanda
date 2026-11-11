@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+
+{% block title %}Overblik W.A.N.D.A.{% endblock title %}
+
+{% block content %}
+
+<div class="page">
+
+    <div class="page-head">
+        <h2>Overblik</h2>
+        <span class="muted">Logget ind som {{ user }}</span>
+    </div>
+
+    <div class="cards">
+        <div class="card">
+            <h3>Temperatur</h3>
+            <div class="big" id="temp">–</div>
+            <p>Status: <b id="tempStatus">–</b></p>
+        </div>
+        <div class="card">
+            <h3>Fugtighed</h3>
+            <div class="big" id="hum">–</div>
+            <p>Opdateret: <span id="updated">–</span></p>
+        </div>
+        <div class="card">
+            <h3>Styring</h3>
+            <p>Køling: <b id="cooling">–</b></p>
+            <p>Ventilationsklap: <b id="flap">–</b></p>
+        </div>
+    </div>
+
+    <div class="card wide">
+        <h3>Åbningslog (RFID)</h3>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Tidspunkt</th><th>Hvem</th><th>Resultat</th></tr></thead>
+                <tbody>
+                {% for row in access_log %}
+                    <tr>
+                        <td>{{ row.time }}</td>
+                        <td>{{ row.name }}</td>
+                        <td>{% if row.granted %}Godkendt{% else %}Afvist{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card wide">
+        <h3>Log</h3>
+        <ul>
+        {% for entry in journal %}
+            <li><span class="meta">{{ entry.time }} · {{ entry.author }}</span>{{ entry.text }}</li>
+        {% endfor %}
+        </ul>
+    </div>
+
+</div>
+
+<script>
+    // Det eneste JavaScript på siden: henter temperatur og fugt fra API'et
+    function opdater() {
+        fetch("/api/sensor/latest")
+            .then(svar => svar.json())
+            .then(d => {
+                document.getElementById("temp").textContent = d.temperature + " °C";
+                document.getElementById("hum").textContent = d.humidity + " %";
+                document.getElementById("updated").textContent = d.time;
+                document.getElementById("tempStatus").textContent = d.temperature_ok ? "OK" : "Uden for område";
+                document.getElementById("cooling").textContent = d.cooling ? "Tændt" : "Slukket";
+                document.getElementById("flap").textContent = d.open_flap ? "Åben" : "Lukket";
+            });
+    }
+
+    opdater();                      // kør én gang med det samme
+    setInterval(opdater, 3000);     // og igen hver 3. sekund
+</script>
+
+{% endblock %}

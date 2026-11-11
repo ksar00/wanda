@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+
+{% block title %}Log ind  W.A.N.D.A.{% endblock title %}
+
+{% block content %}
+
+<div class="page narrow">
+    <div class="card form-card">
+        <h2>Log ind</h2>
+
+        <form method="post">
+            <label for="username">Brugernavn</label>
+            <input id="username" name="username" autocomplete="username">
+
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password">
+
+            <button class="btn full" type="submit">Log ind</button>
+        </form>
+
+        {% if error %}<div id="error">{{ error }}</div>{% endif %}
+
+        <p class="demo">Demo: ejer / Demo#Ejer2026! &nbsp;·&nbsp; sygeplejerske / Demo#Pleje2026!</p>
+    </div>
+</div>
+
+{% endblock %}
