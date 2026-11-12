@@ -1,3 +1,4 @@
+
 from app import app
 
 
@@ -7,7 +8,7 @@ def test_admin_access_as_owner():
     response = client.post(
         "/login",
         json={
-            "brugernavn": "test",
+            "brugernavn": "ejer",
             "adgangskode": "Test1234!"
         }
     )
@@ -49,3 +50,4 @@ def test_access_without_token():
     response = client.get("/api/sensor/latest")
 
     assert response.status_code == 401
+

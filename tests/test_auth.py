@@ -2,14 +2,14 @@ from auth.login import check_login
 
 
 def test_correct_login():
-    user = check_login("test", "Test1234!")
+    user = check_login("ejer", "Test1234!")
 
     assert user is not None
-    assert user["brugernavn"] == "test"
+    assert user["brugernavn"] == "ejer"
 
 
 def test_wrong_password():
-    user = check_login("test", "Forkert123!")
+    user = check_login("ejer", "Forkert123!")
 
     assert user is None
 
