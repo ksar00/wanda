@@ -53,7 +53,8 @@
         <h3>Log</h3>
         <ul id="journal"></ul>
     </div>
-
+    <a href="/database" id="database-link" class="btn" hidden> Databaseoversigt</a>
+    
     <button class="btn" onclick="logout()">Log ud</button>
 
 </div>
@@ -91,6 +92,10 @@
 
         document.getElementById("user").textContent =
             data.navn + " (" + roller + ")";
+
+        if (data.roller.includes("projektgruppe")) {
+            document.getElementById("database-link").hidden = false;
+        }
     });
 
     }
