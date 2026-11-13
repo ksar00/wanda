@@ -1,0 +1,138 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Databaseoversigt | W.A.N.D.A.{% endblock title %}
+
+{% block content %}
+
+<div class="page">
+
+    <div class="page-head">
+        <h2>Databaseoversigt</h2>
+        <span class="muted">PostgreSQL · 9 tabeller</span>
+    </div>
+
+    <div id="database-content">
+        <p>Indlæser databaseoversigt...</p>
+    </div>
+
+</div>
+
+<script>
+async function hentDatabase() {
+    const token = sessionStorage.getItem("token");
+
+    if (!token) {
+        window.location.href = "/login";
+        return;
+    }
+
+    const response = await fetch("/api/database", {
+        headers: {
+            "Authorization": "Bearer " + token
+        }
+    });
+
+    if (!response.ok) {
+        window.location.href = "/dashboard";
+        return;
+    }
+
+    const tables = await response.json();
+    const container = document.getElementById("database-content");
+
+    container.innerHTML = "";
+
+    tables.forEach(table => {
+        const details = document.createElement("details");
+        details.className = "card";
+        
+        const summary = document.createElement("summary");
+        summary.innerHTML = `
+            <strong>${table.table}</strong>
+            <span class="muted">${table.columns.length} kolonner</span>
+        `;
+
+        details.appendChild(summary);
+
+        const content = document.createElement("div");
+        content.className = "table-wrap";
+
+        let html = `
+            <h4>Kolonner og relationer</h4>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Kolonne</th>
+                        <th>Datatype</th>
+                        <th>Nøgle</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        table.columns.forEach(column => {
+            let key = [];
+
+            if (column.primary_key) {
+                key.push("PK");
+            }
+
+            if (column.foreign_key.length > 0) {
+                key.push("FK");
+            }
+
+            html += `
+                <tr>
+                    <td>${column.name}</td>
+                    <td>${column.type}</td>
+                    <td>${key.join(" / ") || "-"}</td>
+                </tr>
+            `;
+        });
+
+        html += `
+                </tbody>
+            </table>
+
+            <h4>Dataeksempler</h4>
+        `;
+
+        if (table.rows.length > 0) {
+            const columns = Object.keys(table.rows[0]);
+
+            html += "<table><thead><tr>";
+
+            columns.forEach(column => {
+                html += `<th>${column}</th>`;
+            });
+
+            html += "</tr></thead><tbody>";
+
+            table.rows.forEach(row => {
+                html += "<tr>";
+
+                columns.forEach(column => {
+                    const cell = document.createElement("td");
+                    cell.textContent = row[column] ?? "";
+                    html += `<td>${row[column] ?? ""}</td>`;
+                });
+
+                html += "</tr>";
+            });
+
+            html += "</tbody></table>";
+        } else {
+            html += "<p class='muted'>Ingen data registreret.</p>";
+        }
+
+        content.innerHTML = html;
+        details.appendChild(content);
+        container.appendChild(details);
+    });
+}
+
+hentDatabase();
+</script>
+
+{% endblock content %}

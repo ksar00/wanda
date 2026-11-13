@@ -1,51 +1,38 @@
 
 import os
 import time
-
 from pathlib import Path
 
 from apiflask import HTTPTokenAuth
+from dotenv import load_dotenv
 from joserfc import jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import OctKey
-from dotenv import load_dotenv
 
-from werkzeug.security import check_password_hash
-
-from auth.users import get_user, get_user_by_username
+from auth.users import get_user
 
 
+# Henter SECRET_KEY fra database/.env
 load_dotenv(Path(__file__).resolve().parent.parent / "database" / ".env")
 
+secret = os.getenv("SECRET_KEY")
+
+if not secret:
+    raise RuntimeError("SECRET_KEY mangler i database/.env")
+
+SECRET_KEY = OctKey.import_key(secret.encode("utf-8"))
+
+# Tokenets levetid: 30 minutter
 TOKEN_LIFETIME_SECONDS = 30 * 60
 
-SECRET_KEY = OctKey.import_key(
-    os.environ["SECRET_KEY"]
-)
-
+# Krævede oplysninger i JWT
 REQUIRED_CLAIMS = jwt.JWTClaimsRegistry(
     exp={"essential": True},
     sub={"essential": True}
 )
 
+# Bearer authentication
 auth = HTTPTokenAuth(scheme="Bearer")
-
-
-def check_login(username: str, password: str) -> dict | None:
-    """Kontrollerer brugerens loginoplysninger."""
-
-    user = get_user_by_username(username)
-
-    if user is None:
-        return None
-
-    if not check_password_hash(
-        user["adgangskode_hash"],
-        password
-    ):
-        return None
-
-    return user
 
 
 def create_token(user_id: int) -> str:
@@ -72,13 +59,13 @@ def read_token(token: str) -> int | None:
 
         return int(claims["sub"])
 
-    except (JoseError, ValueError, TypeError):
+    except (JoseError, ValueError, TypeError, KeyError):
         return None
 
 
 @auth.verify_token
 def verify_token(token: str) -> dict | None:
-    """Kontrollerer token og henter brugeren fra databasen."""
+    """Henter brugeren fra databasen ved hver request."""
 
     user_id = read_token(token)
 
@@ -90,6 +77,6 @@ def verify_token(token: str) -> dict | None:
 
 @auth.get_user_roles
 def get_user_roles(user: dict) -> list[str]:
-    """Returnerer brugerens roller."""
+    """Returnerer brugerens roller fra databasen."""
 
     return user["roller"]
