@@ -18,6 +18,13 @@ from database.db import get_connection
 app = APIFlask(__name__)
 
 
+#logind til hjemmesiden
+#ejer Tester1234!
+#sygeplejerske Sygeplejerske1234!
+#Afloeser Afloeser123!
+#projektgruppe Projektgruppe 1234!
+
+
 # Logging
 logging.basicConfig(
     level=logging.INFO,
@@ -268,7 +275,7 @@ def login():
 @app.get("/logout")
 def logout():
     return jsonify(
-        message="Logget ud. Klienten skal slette sit token."
+        message="Logget ud."
     )
 
 
@@ -276,12 +283,6 @@ def logout():
 @app.get("/dashboard")
 def dashboard():
     return render_template("dashboard.html")
-
-
-# Databaseoversigt
-@app.get("/database")
-def database():
-    return render_template("database.html")
 
 
 # Brugeroplysninger
@@ -332,7 +333,6 @@ def api_sensor():
 def api_access_log():
     return jsonify(ACCESS_LOG)
 
-
 # Journal
 @app.get("/api/journal")
 @app.auth_required(auth, roles=[
@@ -343,28 +343,12 @@ def api_access_log():
 ])
 def api_journal():
     return jsonify(JOURNAL)
-
-
-# Test af ejer-adgang
-@app.get("/api/admin-test")
-@app.auth_required(auth, roles=["ejer"])
-def admin_test():
-    user = auth.current_user
-
-    return jsonify(
-        message="Adgang godkendt",
-        bruger=user["brugernavn"],
-        roller=user["roller"]
-    )
-
-
-# Databaseoversigt
-@app.get("/api/database")
+    
+# Databaseoversigt - kun projektgruppen
+@app.get("/database")
 @app.auth_required(auth, roles=["projektgruppe"])
-def api_database():
-    return jsonify(get_database_overview())
-
-
+def database():
+    return render_template("database.html")
 
 # Start programmet
 if __name__ == "__main__":
