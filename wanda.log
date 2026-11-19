@@ -891,3 +891,18 @@ jinja2.exceptions.TemplateNotFound: index.html
 2026-11-19 15:41:15,941 [INFO] 192.168.4.5 - - [19/Nov/2026 15:41:15] "GET /api/sensor/latest HTTP/1.1" 200 -
 2026-11-19 15:41:19,453 [INFO] 192.168.4.5 - - [19/Nov/2026 15:41:19] "GET /api/sensor/latest HTTP/1.1" 200 -
 2026-11-19 15:41:22,434 [INFO] 192.168.4.5 - - [19/Nov/2026 15:41:22] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-19 16:05:47,091 [INFO] W.A.N.D.A. starter
+2026-11-19 16:05:47,122 [INFO] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.4.4:5000
+2026-11-19 16:05:47,122 [INFO] [33mPress CTRL+C to quit[0m
+2026-11-19 16:05:47,416 [INFO] 192.168.4.5 - - [19/Nov/2026 16:05:47] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-19 16:06:22,138 [INFO] 192.168.4.5 - - [19/Nov/2026 16:06:22] "GET / HTTP/1.1" 200 -
+2026-11-19 16:06:22,192 [INFO] 192.168.4.5 - - [19/Nov/2026 16:06:22] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-19 16:06:22,224 [INFO] 192.168.4.5 - - [19/Nov/2026 16:06:22] "[36mGET /static/hero.jpg HTTP/1.1[0m" 304 -
+2026-11-19 16:06:46,535 [INFO] 192.168.4.5 - - [19/Nov/2026 16:06:46] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-19 16:07:30,794 [INFO] 192.168.4.5 - - [19/Nov/2026 16:07:30] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-19 16:07:33,859 [INFO] 192.168.4.5 - - [19/Nov/2026 16:07:33] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-19 16:07:36,855 [INFO] 192.168.4.5 - - [19/Nov/2026 16:07:36] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-19 16:07:39,860 [INFO] 192.168.4.5 - - [19/Nov/2026 16:07:39] "GET /api/sensor/latest HTTP/1.1" 200 -
