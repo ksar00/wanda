@@ -9,7 +9,7 @@
 
     <div class="page-head">
         <h2>Databaseoversigt</h2>
-        <span class="muted">PostgreSQL · 9 tabeller</span>
+        <span class="muted">PostgreSQL</span>
     </div>
 
     <div id="database-content">
@@ -46,87 +46,67 @@ async function hentDatabase() {
     tables.forEach(table => {
         const details = document.createElement("details");
         details.className = "card";
-        
-        const summary = document.createElement("summary");
-        summary.innerHTML = `
-            <strong>${table.table}</strong>
-            <span class="muted">${table.columns.length} kolonner</span>
-        `;
 
+        const summary = document.createElement("summary");
+
+        const title = document.createElement("strong");
+        title.textContent = table.table;
+
+        summary.appendChild(title);
         details.appendChild(summary);
 
         const content = document.createElement("div");
         content.className = "table-wrap";
 
-        let html = `
-            <h4>Kolonner og relationer</h4>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Kolonne</th>
-                        <th>Datatype</th>
-                        <th>Nøgle</th>
-                    </tr>
-                </thead>
-                <tbody>
+        const heading = document.createElement("h4");
+        heading.textContent = "Kolonner og relationer";
+        content.appendChild(heading);
+
+        const tableElement = document.createElement("table");
+
+        tableElement.innerHTML = `
+            <thead>
+                <tr>
+                    <th>Kolonne</th>
+                    <th>Datatype</th>
+                    <th>Nøgle</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
         `;
 
+        const tbody = tableElement.querySelector("tbody");
+
         table.columns.forEach(column => {
-            let key = [];
+            const row = document.createElement("tr");
+
+            const name = document.createElement("td");
+            name.textContent = column.name;
+
+            const type = document.createElement("td");
+            type.textContent = column.type;
+
+            const key = document.createElement("td");
+            let keys = [];
 
             if (column.primary_key) {
-                key.push("PK");
+                keys.push("PK");
             }
 
             if (column.foreign_key.length > 0) {
-                key.push("FK");
+                keys.push("FK");
             }
 
-            html += `
-                <tr>
-                    <td>${column.name}</td>
-                    <td>${column.type}</td>
-                    <td>${key.join(" / ") || "-"}</td>
-                </tr>
-            `;
+            key.textContent = keys.join(" / ") || "-";
+
+            row.appendChild(name);
+            row.appendChild(type);
+            row.appendChild(key);
+
+            tbody.appendChild(row);
         });
 
-        html += `
-                </tbody>
-            </table>
-
-            <h4>Dataeksempler</h4>
-        `;
-
-        if (table.rows.length > 0) {
-            const columns = Object.keys(table.rows[0]);
-
-            html += "<table><thead><tr>";
-
-            columns.forEach(column => {
-                html += `<th>${column}</th>`;
-            });
-
-            html += "</tr></thead><tbody>";
-
-            table.rows.forEach(row => {
-                html += "<tr>";
-
-                columns.forEach(column => {
-                    const cell = document.createElement("td");
-                    cell.textContent = row[column] ?? "";
-                    html += `<td>${row[column] ?? ""}</td>`;
-                });
-
-                html += "</tr>";
-            });
-
-            html += "</tbody></table>";
-        } else {
-            html += "<p class='muted'>Ingen data registreret.</p>";
-        }
-
-        content.innerHTML = html;
+        content.appendChild(tableElement);
         details.appendChild(content);
         container.appendChild(details);
     });
