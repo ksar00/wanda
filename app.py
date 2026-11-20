@@ -18,6 +18,9 @@ from database.db import get_connection
 app = APIFlask(__name__)
 
 
+
+
+
 # Logging
 logging.basicConfig(
     level=logging.INFO,
@@ -268,7 +271,7 @@ def login():
 @app.get("/logout")
 def logout():
     return jsonify(
-        message="Logget ud. Klienten skal slette sit token."
+        message="Logget ud."
     )
 
 
@@ -276,12 +279,6 @@ def logout():
 @app.get("/dashboard")
 def dashboard():
     return render_template("dashboard.html")
-
-
-# Databaseoversigt
-@app.get("/database")
-def database():
-    return render_template("database.html")
 
 
 # Brugeroplysninger
@@ -332,7 +329,6 @@ def api_sensor():
 def api_access_log():
     return jsonify(ACCESS_LOG)
 
-
 # Journal
 @app.get("/api/journal")
 @app.auth_required(auth, roles=[
@@ -343,27 +339,60 @@ def api_access_log():
 ])
 def api_journal():
     return jsonify(JOURNAL)
-
-
-# Test af ejer-adgang
-@app.get("/api/admin-test")
-@app.auth_required(auth, roles=["ejer"])
-def admin_test():
-    user = auth.current_user
-
-    return jsonify(
-        message="Adgang godkendt",
-        bruger=user["brugernavn"],
-        roller=user["roller"]
-    )
-
+    
 
 # Databaseoversigt
+@app.get("/database")
+def database():
+    return render_template("database.html")
+
+# Databaseoversigt - kun ejer og projektgruppe
 @app.get("/api/database")
 @app.auth_required(auth, roles=["projektgruppe"])
 def api_database():
-    return jsonify(get_database_overview())
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT
+                    c.table_name,
+                    c.column_name,
+                    c.data_type,
+                    ccu.table_name AS foreign_table,
+                    ccu.column_name AS foreign_column
+                FROM information_schema.columns c
+                LEFT JOIN information_schema.key_column_usage kcu
+                    ON c.table_schema = kcu.table_schema
+                    AND c.table_name = kcu.table_name
+                    AND c.column_name = kcu.column_name
+                LEFT JOIN information_schema.constraint_column_usage ccu
+                    ON kcu.constraint_name = ccu.constraint_name
+                    AND kcu.constraint_schema = ccu.constraint_schema
+                WHERE c.table_schema = 'public'
+                ORDER BY c.table_name, c.ordinal_position;
+            """)
 
+            tables = {}
+
+            for row in cur.fetchall():
+                table, column, datatype, foreign_table, foreign_column = row
+
+                if table not in tables:
+                    tables[table] = {
+                        "table": table,
+                        "columns": []
+                    }
+
+                tables[table]["columns"].append({
+                    "name": column,
+                    "type": datatype,
+                    "primary_key": False,
+                    "foreign_key": (
+                        [f"{foreign_table}.{foreign_column}"]
+                        if foreign_table else []
+                    )
+                })
+
+    return jsonify(list(tables.values()))
 
 
 # Start programmet
