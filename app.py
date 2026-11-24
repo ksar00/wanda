@@ -1,188 +1,25 @@
 import logging
-import threading
 
 from apiflask import APIFlask
 from flask import jsonify, redirect, render_template, request
 
 from mqtt_modtager import start_mqtt_thread
 from auth.login import check_login
-from auth.tokens import auth, create_token
-from psycopg import sql
+from auth.tokens import TOKEN_LIFETIME_SECONDS, auth, create_token, read_token
+from auth.users import get_user
 from database.db import get_connection
 from auth.permissions import ADMIN_ROLES, DATA_ROLES
-from mqtt_worker import start_mqtt_thread
 
 app = APIFlask(__name__)
 
-
-#Demodata
-JOURNAL = [
-    {
-        "time": "2026-11-10 08:15",
-        "author": "Sygeplejerske",
-        "text": "Medicinboks tjekket, temperatur OK."
-    },
-    {
-        "time": "2026-11-09 09:00",
-        "author": "Sygeplejerske",
-        "text": "Insulin udleveret, borger har det godt."
-    },
-]
+# Grænser for medicinskabet
+MIN_TEMP = 2
+MAX_TEMP = 8
+MAX_HUMIDITY = 60
 
 
 
-# Her gemmes bl.a. MQTT- og sensordata, som hjemmesiden henter igen.
-# Tabeller, der skal vises på databaseoversigten
-DATABASE_TABLES = {
-    "brugere": [
-        "bruger_id", "navn", "brugernavn", "oprettet_dato"
-    ],
-    "roller": [
-        "rolle_id", "rolle_navn"
-    ],
-    "brugerroller": [
-        "bruger_id", "rolle_id"
-    ],
-    "borgere": [
-        "borger_id", "navn"
-    ],
-
-    "rfid_kort": [
-        "kort_id", "bruger_id", "aktiv"
-    ],
-    "adgangslog": [
-        "log_id", "bruger_id",
-        "adgang_godkendt", "adgangstidspunkt"
-    ],
-    "sensordata": [
-        "data_id", "temperatur",
-        "luftfugtighed", "maaletidspunkt"
-    ],
-    "journal": [
-        "journal_id", "borger_id", "bruger_id",
-        "oprettet_dato"
-    ]
-}
-
-
-# Samler kolonner, primær- og fremmednøgler og eksempelrækker for alle tabellerne
-def get_database_overview():
-    overview = []
-
-    with get_connection() as conn:
-
-        for table, preview_columns in DATABASE_TABLES.items():
-
-
-            columns_query = """
-                SELECT
-                    column_name,
-                    data_type,
-                    is_nullable
-                FROM information_schema.columns
-                WHERE table_schema = 'public'
-                AND table_name = %s
-                ORDER BY ordinal_position
-            """
-
-            columns = conn.execute(
-                columns_query, (table,)
-            ).fetchall()
-
-            # Hent primærnøgler
-            pk_query = """
-                SELECT kcu.column_name
-                FROM information_schema.table_constraints tc
-                JOIN information_schema.key_column_usage kcu
-                    ON tc.constraint_name = kcu.constraint_name
-                    AND tc.table_schema = kcu.table_schema
-                WHERE tc.constraint_type = 'PRIMARY KEY'
-                AND tc.table_schema = 'public'
-                AND tc.table_name = %s
-            """
-
-            primary_keys = {
-                row[0] for row in conn.execute(
-                    pk_query, (table,)
-                ).fetchall()
-            }
-
-            # Hent fremmednøgler
-            fk_query = """
-                SELECT
-                    kcu.column_name,
-                    ccu.table_name,
-                    ccu.column_name
-                FROM information_schema.table_constraints tc
-                JOIN information_schema.key_column_usage kcu
-                    ON tc.constraint_name = kcu.constraint_name
-                    AND tc.table_schema = kcu.table_schema
-                JOIN information_schema.constraint_column_usage ccu
-                    ON tc.constraint_name = ccu.constraint_name
-                    AND tc.table_schema = ccu.table_schema
-                WHERE tc.constraint_type = 'FOREIGN KEY'
-                AND tc.table_schema = 'public'
-                AND tc.table_name = %s
-            """
-
-            foreign_keys = conn.execute(
-                fk_query, (table,)
-            ).fetchall()
-
-            # Hent maksimalt fem dataeksempler
-            query = sql.SQL("SELECT {} FROM {} LIMIT 5").format(
-                sql.SQL(", ").join(
-                    sql.Identifier(column)
-                    for column in preview_columns
-                ),
-                sql.Identifier(table)
-            )
-
-            cursor = conn.execute(query)
-
-            rows = []
-
-            for row in cursor.fetchall():
-                row_data = {}
-
-                for column, value in zip(preview_columns, row):
-                    if hasattr(value, "isoformat"):
-                        value = value.isoformat()
-                    elif value is not None and not isinstance(
-                        value, (str, int, float, bool)
-                    ):
-                        value = str(value)
-
-                    row_data[column] = value
-
-                rows.append(row_data)
-
-            overview.append({
-                "table": table,
-                "columns": [
-                    {
-                        "name": col[0],
-                        "type": col[1],
-                        "nullable": col[2],
-                        "primary_key": col[0] in primary_keys,
-                        "foreign_key": [
-                            {
-                                "table": fk[1],
-                                "column": fk[2]
-                            }
-                            for fk in foreign_keys
-                            if fk[0] == col[0]
-                        ]
-                    }
-                    for col in columns
-                ],
-                "rows": rows
-            })
-
-    return overview
-
-
-# Henter de seneste RFID-registreringer fra tabellen adgangslog
+#Henter de seneste RFID-registreringer fra tabellen "adgangslog"
 def get_access_log():
     query = """
         SELECT a.adgangstidspunkt, b.navn, a.adgang_godkendt
@@ -205,7 +42,7 @@ def get_access_log():
     ]
 
 
-# Henter den seneste godkendte adgang (hvem der sidst kom ind i medicinskabet)
+#Henter den seneste godkendte adgang (hvem der sidst kom ind i medicinskabet)
 def get_last_access():
     query = """
         SELECT a.adgangstidspunkt, b.navn
@@ -226,8 +63,8 @@ def get_last_access():
     return {"time": tidspunkt.strftime("%Y-%m-%d %H:%M"), "name": navn}
 
 
-# Gemmer en RFID-scanning i adgangslog og returnerer True, hvis adgangen er godkendt.
-# Kaldes fra den kode, der modtager scanningen fra ESP32'eren (MQTT).
+#Gemmer en RFID-scanning i adgangslog og returnerer True, hvis adgangen er godkendt.
+#Kaldes fra mqtt_modtager.py
 def register_rfid_scan(kort_unikid):
     with get_connection() as conn:
         row = conn.execute(
@@ -248,8 +85,8 @@ def register_rfid_scan(kort_unikid):
     return godkendt
 
 
-# Henter den seneste måling fra tabellen sensordata
-# (rækker uden temperatur og luftfugtighed, fx ren RFID-data, springes over)
+#Henter den seneste måling fra tabellen sensordata
+#rækker uden temperatur og luftfugtighed, fx ren RFID-data, springes over
 def get_latest_sensor():
     query = """
         SELECT temperatur, luftfugtighed, maaletidspunkt
@@ -274,7 +111,7 @@ def get_latest_sensor():
     }
 
 
-# Henter de seneste journalnotater fra tabellen journal
+#Henter de seneste journalnotater fra tabellen journal
 def get_journal():
     query = """
         SELECT j.oprettet_dato, b.navn, j.journalnotat
@@ -297,6 +134,76 @@ def get_journal():
     ]
 
 
+def add_journal_note(bruger_id, tekst):
+    """Gemmer et notat i journalen for den (eneste) borger. Returnerer False, hvis der ingen borger er."""
+    query = """
+        INSERT INTO journal (borger_id, bruger_id, journalnotat)
+        SELECT borger_id, %s, %s FROM borgere ORDER BY borger_id LIMIT 1
+        RETURNING journal_id
+    """
+
+    with get_connection() as conn:
+        row = conn.execute(query, (bruger_id, tekst)).fetchone()
+
+    return row is not None
+
+
+#Samler sensorværdier og status til dashboardet og API'et
+def get_sensor_status():
+    data = get_latest_sensor()
+
+   
+    if data is None:
+        return {
+            "temperature": None, "humidity": None, "time": "-",
+            "temperature_ok": False, "cooling": False, "open_flap": False,
+        }
+
+    data["temperature_ok"] = MIN_TEMP <= data["temperature"] <= MAX_TEMP
+    data["cooling"] = data["temperature"] > MAX_TEMP
+    data["open_flap"] = data["humidity"] > MAX_HUMIDITY
+
+    return data
+
+
+# Tjekker et journalnotat. Returnerer en fejltekst, eller None hvis notatet er i orden.
+def note_error(tekst):
+    if not tekst:
+        return "Notatet er tomt"
+
+    if len(tekst) > 1000:
+        return "Notatet er for langt (max 1000 tegn)"
+
+    return None
+
+
+#Hjemmesiden gemmer login-tokenet i en cookie
+#Returnerer brugeren, eller None hvis man ikke er logget ind.
+def get_logged_in_user():
+    token = request.cookies.get("token")
+
+    if not token:
+        return None
+
+    user_id = read_token(token)
+
+    if user_id is None:
+        return None
+
+    return get_user(user_id)
+
+
+# True, hvis brugeren har mindst én af rollerne
+def has_role(user, roles):
+    return any(role in roles for role in user["roller"])
+
+
+# Gør den indloggede bruger tilgængelig i alle skabeloner (bruges i menuen)
+@app.context_processor
+def add_user_to_templates():
+    return {"current_user": get_logged_in_user()}
+
+
 # ---------- Sider og login ----------
 # Forside
 @app.get("/")
@@ -304,45 +211,105 @@ def index():
     return render_template("index.html")
 
 
-# Login
+# Login: JSON giver et token (API), en formular giver en cookie (hjemmesiden)
 @app.route("/login", methods=["GET", "POST"])
 def login():
 
     if request.method == "GET":
         return render_template("login.html")
 
-    data = request.get_json(silent=True) or {}
+    # API: JSON ind, token ud
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
 
-    brugernavn = data.get("brugernavn", "").strip()
-    adgangskode = data.get("adgangskode", "")
+        user = check_login(data.get("brugernavn", "").strip(), data.get("adgangskode", ""))
+
+        if user is None:
+            return jsonify(
+                message="Forkert brugernavn eller adgangskode."
+            ), 401
+
+        return jsonify({
+            "token": create_token(user["bruger_id"]),
+            "token_type": "Bearer"
+        })
+
+    # Hjemmesiden: formular ind, cookie ud
+    brugernavn = request.form.get("brugernavn", "").strip()
+    adgangskode = request.form.get("adgangskode", "")
 
     user = check_login(brugernavn, adgangskode)
 
     if user is None:
-        return jsonify(
-            message="Forkert brugernavn eller adgangskode."
+        return render_template(
+            "login.html", error="Forkert brugernavn eller adgangskode."
         ), 401
 
-    token = create_token(user["bruger_id"])
+    if not has_role(user, DATA_ROLES):
+        return render_template(
+            "login.html", error="Din rolle har ikke adgang til hjemmesiden."
+        ), 403
 
-    return jsonify({
-        "token": token,
-        "token_type": "Bearer"
-    })
+    response = redirect("/dashboard")
+    response.set_cookie(
+        "token",
+        create_token(user["bruger_id"]),
+        max_age=TOKEN_LIFETIME_SECONDS,
+        httponly=True,
+        samesite="Lax",
+    )
+    return response
 
 
-# Logout
+# Logout: sletter cookien
 @app.get("/logout")
 def logout():
-    return jsonify(
-        message="Logget ud."
+    response = redirect("/")
+    response.delete_cookie("token")
+    return response
+
+
+# Overblik
+@app.get("/dashboard")
+def dashboard():
+    user = get_logged_in_user()
+
+    if user is None or not has_role(user, DATA_ROLES):
+        return redirect("/login")
+
+    return render_template(
+        "dashboard.html",
+        user=user,
+        sensor=get_sensor_status(),
+        last=get_last_access(),
+        access_log=get_access_log(),
+        journal=get_journal(),
+        can_see_database=has_role(user, ADMIN_ROLES),
     )
 
 
-# Dashboard
-@app.get("/dashboard")
-def dashboard():
-    return render_template("dashboard.html")
+# Nyt journalnotat (formular)
+@app.route("/journal/ny", methods=["GET", "POST"])
+def new_note():
+    user = get_logged_in_user()
+
+    if user is None or not has_role(user, DATA_ROLES):
+        return redirect("/login")
+
+    if request.method == "GET":
+        return render_template("ny_note.html")
+
+    tekst = request.form.get("text", "").strip()
+    error = note_error(tekst)
+
+    if error is None and not add_journal_note(user["bruger_id"], tekst):
+        error = "Der er ingen borger i databasen"
+
+    if error:
+        return render_template("ny_note.html", error=error, text=tekst), 400
+
+    logging.info("Journalnotat gemt af %s", user["brugernavn"])
+    return redirect("/dashboard")
 
 
 # ---------- API (kræver login og rolle) ----------
@@ -363,20 +330,7 @@ def api_me():
 @app.get("/api/sensor/latest")
 @app.auth_required(auth, roles=DATA_ROLES)
 def api_sensor():
-    data = get_latest_sensor()
-
-    # Ingen målinger i databasen endnu
-    if data is None:
-        return jsonify(
-            temperature=None, humidity=None, time="-",
-            temperature_ok=False, cooling=False, open_flap=False
-        )
-
-    data["temperature_ok"] = MIN_TEMP <= data["temperature"] <= MAX_TEMP
-    data["cooling"] = data["temperature"] > MAX_TEMP
-    data["open_flap"] = data["humidity"] > MAX_HUMIDITY
-
-    return jsonify(data)
+    return jsonify(get_sensor_status())
 
 
 # RFID adgangslog
@@ -399,15 +353,42 @@ def api_journal():
     return jsonify(get_journal())
 
 
-# Databaseoversigt
+# Nyt journalnotat
+@app.post("/api/journal")
+@app.auth_required(auth, roles=DATA_ROLES)
+def api_add_journal():
+    data = request.get_json(silent=True) or {}
+    tekst = str(data.get("text", "")).strip()
+
+    error = note_error(tekst)
+
+    if error:
+        return jsonify(error=error), 400
+
+    user = auth.current_user
+
+    if not add_journal_note(user["bruger_id"], tekst):
+        return jsonify(error="Der er ingen borger i databasen"), 400
+
+    logging.info("Journalnotat gemt af %s", user["brugernavn"])
+    return jsonify(ok=True), 201
+
+
+# Databaseoversigt (side) - kun projektgruppe
 @app.get("/database")
 def database():
-    return render_template("database.html")
+    user = get_logged_in_user()
 
-# Databaseoversigt - kun ejer og projektgruppe
-@app.get("/api/database")
-@app.auth_required(auth, roles=ADMIN_ROLES)
-def api_database():
+    if user is None:
+        return redirect("/login")
+
+    if not has_role(user, ADMIN_ROLES):
+        return redirect("/dashboard")
+
+    return render_template("database.html", tables=get_table_structure())
+
+# Henter tabeller og kolonner til databaseoversigten
+def get_table_structure():
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute("""
@@ -450,13 +431,21 @@ def api_database():
                     )
                 })
 
-    return jsonify(list(tables.values()))
+    return list(tables.values())
+
+
+# Databaseoversigt api
+@app.get("/api/database")
+@app.auth_required(auth, roles=ADMIN_ROLES)
+def api_database():
+    return jsonify(get_table_structure())
+
 
 if __name__ == "__main__":
     logging.info("W.A.N.D.A. starter")
 
 
-    # MQTT-tråd: modtager data fra ESP32'eren og gemmer dem i databasen
+    # MQTT
     start_mqtt_thread(register_rfid_scan)
 
     app.run(host="0.0.0.0", port=5000)

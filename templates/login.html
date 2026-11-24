@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 
 {% block title %}Log ind - W.A.N.D.A.{% endblock title %}
@@ -9,7 +8,7 @@
     <div class="card form-card">
         <h2>Log ind</h2>
 
-        <form id="login-form">
+        <form method="post" action="/login">
             <label for="brugernavn">Brugernavn</label>
             <input
                 id="brugernavn"
@@ -31,52 +30,9 @@
                 Log ind
             </button>
         </form>
-        <div class="demo-login">
-            <p>Brugernavn: <code>projektgruppe</code></p>
-            <p>Adgangskode: <code>Projektgruppe123!</code></p>
 
-            <p>Brugernavn: <code>ejer</code></p>
-            <p>Adgangskode: <code>Test123!</code></p>
-
-            <p>Brugernavn: <code>sygeplejerske</code></p>
-            <p>Adgangskode: <code>Sygepjerske123!</code></p>
-
-            <p>Brugernavn: <code>afloeser</code></p>
-            <p>Adgangskode: <code>Afloeser123!</code></p>
-        </div>
-        <div id="error"></div>
+        {% if error %}<div id="error">{{ error }}</div>{% endif %}
     </div>
 </div>
-
-<script>
-document.getElementById("login-form").addEventListener("submit", async function(event) {
-    event.preventDefault();
-
-    const brugernavn = document.getElementById("brugernavn").value;
-    const adgangskode = document.getElementById("adgangskode").value;
-
-    const response = await fetch("/login", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            brugernavn: brugernavn,
-            adgangskode: adgangskode
-        })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        document.getElementById("error").textContent = data.message;
-        return;
-    }
-
-    sessionStorage.setItem("token", data.token);
-
-    window.location.href = "/dashboard";
-});
-</script>
 
 {% endblock %}

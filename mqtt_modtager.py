@@ -4,7 +4,6 @@ ESP32'eren sender en besked hvert 5. sekund, fx:
     {"uid": "04A1B2C3", "temp": 5.2, "hum": 45.0, "reed": 0}
 Værdierne er null, hvis de endnu ikke er målt eller scannet.
 """
-
 import json
 import logging
 import os

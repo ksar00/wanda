@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 
 {% block title %}Databaseoversigt | W.A.N.D.A.{% endblock title %}
@@ -8,111 +7,40 @@
 <div class="page">
 
     <div class="page-head">
-        <h2>Databaseoversigt</h2>
-        <span class="muted">PostgreSQL</span>
+        <h2>Wanda_db databaseoversigt</h2>
     </div>
 
-    <div id="database-content">
-        <p>Indlæser databaseoversigt...</p>
-    </div>
+    {% for table in tables %}
+    <details class="card">
+        <summary><strong>{{ table.table }}</strong></summary>
+
+        <div class="table-wrap">
+            <h4>Kolonner og relationer</h4>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Kolonne</th>
+                        <th>Datatype</th>
+                        <th>Nøgle</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for column in table.columns %}
+                    <tr>
+                        <td>{{ column.name }}</td>
+                        <td>{{ column.type }}</td>
+                        <td>{{ "FK" if column.foreign_key else "-" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {% endfor %}
+
+    <a href="/dashboard" class="btn">Tilbage til overblik</a>
 
 </div>
-
-<script>
-async function hentDatabase() {
-    const token = sessionStorage.getItem("token");
-
-    if (!token) {
-        window.location.href = "/login";
-        return;
-    }
-
-    const response = await fetch("/api/database", {
-        headers: {
-            "Authorization": "Bearer " + token
-        }
-    });
-
-    if (!response.ok) {
-        window.location.href = "/dashboard";
-        return;
-    }
-
-    const tables = await response.json();
-    const container = document.getElementById("database-content");
-
-    container.innerHTML = "";
-
-    tables.forEach(table => {
-        const details = document.createElement("details");
-        details.className = "card";
-
-        const summary = document.createElement("summary");
-
-        const title = document.createElement("strong");
-        title.textContent = table.table;
-
-        summary.appendChild(title);
-        details.appendChild(summary);
-
-        const content = document.createElement("div");
-        content.className = "table-wrap";
-
-        const heading = document.createElement("h4");
-        heading.textContent = "Kolonner og relationer";
-        content.appendChild(heading);
-
-        const tableElement = document.createElement("table");
-
-        tableElement.innerHTML = `
-            <thead>
-                <tr>
-                    <th>Kolonne</th>
-                    <th>Datatype</th>
-                    <th>Nøgle</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        `;
-
-        const tbody = tableElement.querySelector("tbody");
-
-        table.columns.forEach(column => {
-            const row = document.createElement("tr");
-
-            const name = document.createElement("td");
-            name.textContent = column.name;
-
-            const type = document.createElement("td");
-            type.textContent = column.type;
-
-            const key = document.createElement("td");
-            let keys = [];
-
-            if (column.primary_key) {
-                keys.push("PK");
-            }
-
-            if (column.foreign_key.length > 0) {
-                keys.push("FK");
-            }
-
-            key.textContent = keys.join(" / ") || "-";
-
-            row.appendChild(name);
-            row.appendChild(type);
-            row.appendChild(key);
-
-            tbody.appendChild(row);
-        });
-
-        content.appendChild(tableElement);
-        details.appendChild(content);
-        container.appendChild(details);
-    });
-}
-
-hentDatabase();
-</script>
 
 {% endblock content %}

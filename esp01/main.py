@@ -54,6 +54,7 @@ while True:
             try:
                 mqtt.publish(secrets.MQTT_TOPIC, payload.encode("utf-8"))
                 print("[+] Sent to Raspberry Pi:", payload)
+                uid= None
             except Exception as e:
                 print("[-] Error sending to MQTT:", e)
 
