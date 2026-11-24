@@ -12,18 +12,17 @@ ESP32 (sensorer) --MQTT--> Mosquitto (Pi) --> mqtt_modtager.py --> PostgreSQL --
 
 | Rolle | Adgang |
 
-| ejer | hjemmesiden |
-| sygeplejerske | hjemmesiden |
-| projektgruppe | hjemmesiden og databasen |
-| afløser | kun RFID-kort, ingen hjemmeside |
+| ejer= hjemmesiden |
+| sygeplejerske= hjemmesiden |
+| projektgruppe= hjemmesiden og databasen |
+| afløser= kun RFID-kort, ingen hjemmeside |
 
 ## Mapper
 
-| Sti | Indhold |
 
-| `app.py` | Webserver og API |
-| `mqtt_modtager.py` | Modtager data fra ESP32 og gemmer dem |
-| `auth/` | Login, tokens og roller |
-| `database/` | Databaseforbindelse, `schema.sql` og `.env` |
-| `esp01/` | Kode til ESP32 (MicroPython) |
-| `templates/`, `static/` | Hjemmesidens sider og design |
+| `app.py` = Webserver og API |
+| `mqtt_modtager.py` = Modtager data fra ESP32 og gemmer dem |
+| `auth/` = Login, tokens og roller |
+| `database/`= Databaseforbindelse, `schema.sql` og `.env` |
+| `esp01/` = Kode til ESP32 (MicroPython) |
+| `templates/`, `static/`= Hjemmesidens sider og design |

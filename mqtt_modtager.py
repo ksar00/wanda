@@ -17,7 +17,7 @@ from database.db import get_connection
 
 load_dotenv(Path(__file__).resolve().parent / "database" / ".env")
 
-BROKER = os.getenv("MQTT_BROKER", "127.0.0.1")
+BROKER = os.getenv("MQTT_BROKER", "192.168.4.4")
 PORT = int(os.getenv("MQTT_PORT", "1883"))
 USER = os.getenv("MQTT_USER")
 PASSWORD = os.getenv("MQTT_PASSWORD")

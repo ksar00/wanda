@@ -204,14 +204,14 @@ def add_user_to_templates():
     return {"current_user": get_logged_in_user()}
 
 
-# ---------- Sider og login ----------
+
 # Forside
 @app.get("/")
 def index():
     return render_template("index.html")
 
 
-# Login: JSON giver et token (API), en formular giver en cookie (hjemmesiden)
+#Login: JSON giver et token (API), en formular giver en cookie (hjemmesiden)
 @app.route("/login", methods=["GET", "POST"])
 def login():
 
@@ -234,7 +234,7 @@ def login():
             "token_type": "Bearer"
         })
 
-    # Hjemmesiden: formular ind, cookie ud
+    #Hjemmesiden: formular ind, cookie ud
     brugernavn = request.form.get("brugernavn", "").strip()
     adgangskode = request.form.get("adgangskode", "")
 
@@ -261,7 +261,7 @@ def login():
     return response
 
 
-# Logout: sletter cookien
+#Logout: sletter cookien
 @app.get("/logout")
 def logout():
     response = redirect("/")
@@ -269,7 +269,6 @@ def logout():
     return response
 
 
-# Overblik
 @app.get("/dashboard")
 def dashboard():
     user = get_logged_in_user()
@@ -288,7 +287,7 @@ def dashboard():
     )
 
 
-# Nyt journalnotat (formular)
+#Nyt journalnotat (formular)
 @app.route("/journal/ny", methods=["GET", "POST"])
 def new_note():
     user = get_logged_in_user()
@@ -312,8 +311,8 @@ def new_note():
     return redirect("/dashboard")
 
 
-# ---------- API (kræver login og rolle) ----------
-# Brugeroplysninger
+#API (kræver login og rolle) _
+#Brugeroplysninger
 @app.get("/api/me")
 @app.auth_required(auth, roles=DATA_ROLES)
 def api_me():
