@@ -8,7 +8,7 @@
 
     <div class="page-head">
         <h2>Overblik</h2>
-        <span class="muted">Logget ind som {{ user }}</span>
+        <span class="muted">Logget ind som <span id="user">–</span></span>
     </div>
 
     <div class="cards">
@@ -17,64 +17,173 @@
             <div class="big" id="temp">–</div>
             <p>Status: <b id="tempStatus">–</b></p>
         </div>
+
         <div class="card">
             <h3>Fugtighed</h3>
             <div class="big" id="hum">–</div>
             <p>Opdateret: <span id="updated">–</span></p>
         </div>
+
         <div class="card">
             <h3>Styring</h3>
             <p>Køling: <b id="cooling">–</b></p>
             <p>Ventilationsklap: <b id="flap">–</b></p>
         </div>
+
+        <div class="card">
+            <h3>Sidst åbnet af</h3>
+            <div class="big" id="last-name">–</div>
+            <p id="last-time">–</p>
+        </div>
     </div>
 
     <div class="card wide">
         <h3>Åbningslog (RFID)</h3>
+
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Tidspunkt</th><th>Hvem</th><th>Resultat</th></tr></thead>
-                <tbody>
-                {% for row in access_log %}
+                <thead>
                     <tr>
-                        <td>{{ row.time }}</td>
-                        <td>{{ row.name }}</td>
-                        <td>{% if row.granted %}Godkendt{% else %}Afvist{% endif %}</td>
+                        <th>Tidspunkt</th>
+                        <th>Hvem</th>
+                        <th>Resultat</th>
                     </tr>
-                {% endfor %}
-                </tbody>
+                </thead>
+                <tbody id="access-log"></tbody>
             </table>
         </div>
     </div>
 
     <div class="card wide">
         <h3>Log</h3>
-        <ul>
-        {% for entry in journal %}
-            <li><span class="meta">{{ entry.time }} · {{ entry.author }}</span>{{ entry.text }}</li>
-        {% endfor %}
-        </ul>
+        <ul id="journal"></ul>
     </div>
+    <a href="/database" id="database-link" class="btn" hidden> Databaseoversigt</a>
+    
+    <button class="btn" onclick="logout()">Log ud</button>
 
 </div>
 
 <script>
-    // Det eneste JavaScript på siden: henter temperatur og fugt fra API'et
-    function opdater() {
-        fetch("/api/sensor/latest")
-            .then(svar => svar.json())
-            .then(d => {
-                document.getElementById("temp").textContent = d.temperature + " °C";
-                document.getElementById("hum").textContent = d.humidity + " %";
-                document.getElementById("updated").textContent = d.time;
-                document.getElementById("tempStatus").textContent = d.temperature_ok ? "OK" : "Uden for område";
-                document.getElementById("cooling").textContent = d.cooling ? "Tændt" : "Slukket";
-                document.getElementById("flap").textContent = d.open_flap ? "Åben" : "Lukket";
-            });
+    const token = sessionStorage.getItem("token");
+
+    if (!token) {
+        window.location.href = "/login";
     }
 
-    opdater();                      // kør én gang med det samme
-    setInterval(opdater, 3000);     // og igen hver 3. sekund
+    function hentData(url) {
+        return fetch(url, {
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        }).then(response => {
+            if (response.status === 401 || response.status === 403) {
+                sessionStorage.removeItem("token");
+                window.location.href = "/login";
+                throw new Error("Ingen adgang");
+            }
+
+            if (!response.ok) {
+                throw new Error("Kunne ikke hente data");
+            }
+
+            return response.json();
+        });
+    }
+
+   function hentBruger() {
+    hentData("/api/me").then(data => {
+        const roller = data.roller.join(", ");
+
+        document.getElementById("user").textContent =
+            data.navn + " (" + roller + ")";
+
+        if (data.roller.includes("projektgruppe")) {
+            document.getElementById("database-link").hidden = false;
+        }
+    });
+
+    }
+
+    function opdaterSensor() {
+        hentData("/api/sensor/latest").then(data => {
+            if (data.temperature === null) {
+                return;   // ingen målinger i databasen endnu
+            }
+
+            document.getElementById("temp").textContent = data.temperature + " °C";
+            document.getElementById("hum").textContent = data.humidity + " %";
+            document.getElementById("updated").textContent = data.time;
+            document.getElementById("tempStatus").textContent =
+                data.temperature_ok ? "OK" : "Uden for område";
+            document.getElementById("cooling").textContent =
+                data.cooling ? "Tændt" : "Slukket";
+            document.getElementById("flap").textContent =
+                data.open_flap ? "Åben" : "Lukket";
+        });
+    }
+
+    function hentAdgangslog() {
+        hentData("/api/access-log").then(data => {
+            const tabel = document.getElementById("access-log");
+            tabel.innerHTML = "";
+
+            data.forEach(row => {
+                const tr = document.createElement("tr");
+
+                [row.time, row.name, row.granted ? "Godkendt" : "Afvist"]
+                    .forEach(value => {
+                        const td = document.createElement("td");
+                        td.textContent = value;
+                        tr.appendChild(td);
+                    });
+
+                tabel.appendChild(tr);
+            });
+        });
+    }
+
+    function hentJournal() {
+        hentData("/api/journal").then(data => {
+            const liste = document.getElementById("journal");
+            liste.innerHTML = "";
+
+            data.forEach(entry => {
+                const li = document.createElement("li");
+                const meta = document.createElement("span");
+
+                meta.className = "meta";
+                meta.textContent = entry.time + " · " + entry.author;
+
+                li.appendChild(meta);
+                li.appendChild(document.createTextNode(entry.text));
+                liste.appendChild(li);
+            });
+        });
+    }
+
+    function hentSidstAabnet() {
+        hentData("/api/access-log/last").then(data => {
+            document.getElementById("last-name").textContent = data.name || "Ingen endnu";
+            document.getElementById("last-time").textContent = data.time || "–";
+        });
+    }
+
+    function logout() {
+        sessionStorage.removeItem("token");
+        window.location.href = "/login";
+    }
+
+    hentBruger();
+    hentAdgangslog();
+    hentJournal();
+    hentSidstAabnet();
+    opdaterSensor();
+
+    setInterval(opdaterSensor, 3000);
+    setInterval(hentAdgangslog, 5000);
+    setInterval(hentSidstAabnet, 5000);
+    
 </script>
 
 {% endblock %}
