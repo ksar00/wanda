@@ -15,4 +15,4 @@ def test_wrong_password():
 
     password_hash = generate_password_hash(password)
 
-    assert not check_password_hash(password_hash, "Forkert123!")
+    assert not check_password_hash(password_hash, "Forkert")

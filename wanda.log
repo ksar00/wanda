@@ -1163,3 +1163,65 @@ jinja2.exceptions.TemplateNotFound: index.html
 2026-11-20 11:55:38,123 [INFO] 192.168.4.7 - - [20/Nov/2026 11:55:38] "GET /database HTTP/1.1" 200 -
 2026-11-20 11:55:38,173 [INFO] 192.168.4.7 - - [20/Nov/2026 11:55:38] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
 2026-11-20 11:55:38,771 [INFO] 192.168.4.7 - - [20/Nov/2026 11:55:38] "GET /api/database HTTP/1.1" 200 -
+2026-11-24 10:10:31,860 [INFO] W.A.N.D.A. starter
+2026-11-24 10:10:31,882 [INFO] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.4.4:5000
+2026-11-24 10:10:31,883 [INFO] [33mPress CTRL+C to quit[0m
+2026-11-24 10:10:43,928 [INFO] 192.168.4.9 - - [24/Nov/2026 10:10:43] "GET / HTTP/1.1" 200 -
+2026-11-24 10:10:44,125 [INFO] 192.168.4.9 - - [24/Nov/2026 10:10:44] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-24 10:10:44,136 [INFO] 192.168.4.9 - - [24/Nov/2026 10:10:44] "[36mGET /static/hero.jpg HTTP/1.1[0m" 304 -
+2026-11-24 10:10:44,314 [INFO] 192.168.4.9 - - [24/Nov/2026 10:10:44] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+2026-11-24 10:10:45,881 [INFO] 192.168.4.9 - - [24/Nov/2026 10:10:45] "GET /login HTTP/1.1" 200 -
+2026-11-24 10:10:45,933 [INFO] 192.168.4.9 - - [24/Nov/2026 10:10:45] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-24 10:11:20,365 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:20] "GET /login HTTP/1.1" 200 -
+2026-11-24 10:11:20,409 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:20] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-24 10:11:28,327 [INFO] W.A.N.D.A. starter
+2026-11-24 10:11:28,350 [INFO] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.4.4:5000
+2026-11-24 10:11:28,351 [INFO] [33mPress CTRL+C to quit[0m
+2026-11-24 10:11:30,813 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:30] "GET /login HTTP/1.1" 200 -
+2026-11-24 10:11:31,013 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:31] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-24 10:11:40,648 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:40] "POST /login HTTP/1.1" 200 -
+2026-11-24 10:11:40,847 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:40] "GET /dashboard HTTP/1.1" 200 -
+2026-11-24 10:11:40,900 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:40] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-24 10:11:41,115 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:41] "GET /api/journal HTTP/1.1" 200 -
+2026-11-24 10:11:41,118 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:41] "GET /api/access-log HTTP/1.1" 200 -
+2026-11-24 10:11:41,121 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:41] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-24 10:11:41,130 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:41] "GET /api/me HTTP/1.1" 200 -
+2026-11-24 10:11:43,297 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:43] "GET /database HTTP/1.1" 200 -
+2026-11-24 10:11:44,247 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:44] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-24 10:11:44,630 [INFO] 192.168.4.9 - - [24/Nov/2026 10:11:44] "GET /api/database HTTP/1.1" 200 -
+2026-11-24 10:50:14,236 [INFO] W.A.N.D.A. starter
+2026-11-24 10:50:14,249 [INFO] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.4.4:5000
+2026-11-24 10:50:14,249 [INFO] [33mPress CTRL+C to quit[0m
+2026-11-24 10:50:24,549 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:24] "GET / HTTP/1.1" 200 -
+2026-11-24 10:50:24,815 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:24] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-24 10:50:24,947 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:24] "[36mGET /static/hero.jpg HTTP/1.1[0m" 304 -
+2026-11-24 10:50:26,240 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:26] "GET /login HTTP/1.1" 200 -
+2026-11-24 10:50:26,311 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:26] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-24 10:50:37,337 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:37] "POST /login HTTP/1.1" 200 -
+2026-11-24 10:50:37,511 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:37] "GET /dashboard HTTP/1.1" 200 -
+2026-11-24 10:50:37,559 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:37] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-24 10:50:37,787 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:37] "GET /api/me HTTP/1.1" 200 -
+2026-11-24 10:50:37,844 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:37] "GET /api/journal HTTP/1.1" 200 -
+2026-11-24 10:50:37,860 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:37] "GET /api/access-log HTTP/1.1" 200 -
+2026-11-24 10:50:37,865 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:37] "GET /api/access-log/last HTTP/1.1" 200 -
+2026-11-24 10:50:37,879 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:37] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-24 10:50:40,828 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:40] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-24 10:50:42,746 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:42] "GET /api/access-log/last HTTP/1.1" 200 -
+2026-11-24 10:50:42,749 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:42] "GET /api/access-log HTTP/1.1" 200 -
+2026-11-24 10:50:43,773 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:43] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-24 10:50:46,766 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:46] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-24 10:50:47,797 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:47] "GET /api/access-log HTTP/1.1" 200 -
+2026-11-24 10:50:47,799 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:47] "GET /api/access-log/last HTTP/1.1" 200 -
+2026-11-24 10:50:49,768 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:49] "GET /api/sensor/latest HTTP/1.1" 200 -
+2026-11-24 10:50:51,962 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:51] "GET /database HTTP/1.1" 200 -
+2026-11-24 10:50:52,010 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:52] "[36mGET /static/style.css HTTP/1.1[0m" 304 -
+2026-11-24 10:50:52,321 [INFO] 192.168.4.9 - - [24/Nov/2026 10:50:52] "GET /api/database HTTP/1.1" 200 -
