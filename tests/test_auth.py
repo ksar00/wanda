@@ -9,12 +9,12 @@ def test_correct_login():
 
 
 def test_wrong_password():
-    user = check_login("ejer", "Forkert123!")
+    user = check_login("ejer", "Forkert")
 
     assert user is None
 
 
 def test_unknown_user():
-    user = check_login("ukendt_bruger", "Test1234!")
+    user = check_login("ukendt_bruger", "ukendt!")
 
     assert user is None

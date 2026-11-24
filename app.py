@@ -1,4 +1,3 @@
-
 import logging
 import random
 import threading
@@ -15,10 +14,8 @@ from psycopg import sql
 from database.db import get_connection
 
 
+# ---------- Opsætning ----------
 app = APIFlask(__name__)
-
-
-
 
 
 # Logging
@@ -39,12 +36,6 @@ MAX_HUMIDITY = 60
 
 
 # Demodata skal ændres
-ACCESS_LOG = [
-    {"time": "2026-11-10 15:03", "name": "Ukendt chip", "granted": False},
-    {"time": "2026-11-10 12:40", "name": "Afløser (chip 2)", "granted": True},
-    {"time": "2026-11-10 08:12", "name": "Sygeplejerske (chip 1)", "granted": True},
-]
-
 JOURNAL = [
     {
         "time": "2026-11-10 08:15",
@@ -79,6 +70,8 @@ def sensor_loop():
         time.sleep(3)
 
 
+# ---------- Database ----------
+# Her gemmes bl.a. MQTT- og sensordata, som hjemmesiden henter igen.
 # Tabeller, der skal vises på databaseoversigten
 DATABASE_TABLES = {
     "brugere": [
@@ -94,18 +87,18 @@ DATABASE_TABLES = {
         "borger_id", "navn"
     ],
     "medicinskabe": [
-        "skab_id", "borger_id", "skab_navn",
+        "borger_id", "skab_navn",
         "min_temperatur", "maks_temperatur"
     ],
     "rfid_kort": [
         "kort_id", "bruger_id", "aktiv"
     ],
     "adgangslog": [
-        "log_id", "skab_id", "bruger_id",
+        "log_id", "bruger_id",
         "adgang_godkendt", "adgangstidspunkt"
     ],
     "sensordata": [
-        "data_id", "skab_id", "temperatur",
+        "data_id", "temperatur",
         "luftfugtighed", "maaletidspunkt"
     ],
     "journal": [
@@ -115,6 +108,7 @@ DATABASE_TABLES = {
 }
 
 
+# Samler kolonner, primær- og fremmednøgler og eksempelrækker for alle tabellerne
 def get_database_overview():
     overview = []
 
@@ -122,7 +116,7 @@ def get_database_overview():
 
         for table, preview_columns in DATABASE_TABLES.items():
 
-           
+
             columns_query = """
                 SELECT
                     column_name,
@@ -231,9 +225,122 @@ def get_database_overview():
     return overview
 
 
+# Henter de seneste RFID-registreringer fra tabellen adgangslog
+def get_access_log():
+    query = """
+        SELECT a.adgangstidspunkt, b.navn, a.adgang_godkendt
+        FROM adgangslog a
+        LEFT JOIN brugere b ON a.bruger_id = b.bruger_id
+        ORDER BY a.adgangstidspunkt DESC
+        LIMIT 50
+    """
+
+    with get_connection() as conn:
+        rows = conn.execute(query).fetchall()
+
+    return [
+        {
+            "time": tidspunkt.strftime("%Y-%m-%d %H:%M"),
+            "name": navn or "Ukendt chip",
+            "granted": godkendt,
+        }
+        for tidspunkt, navn, godkendt in rows
+    ]
 
 
+# Henter den seneste godkendte adgang (hvem der sidst kom ind i medicinskabet)
+def get_last_access():
+    query = """
+        SELECT a.adgangstidspunkt, b.navn
+        FROM adgangslog a
+        JOIN brugere b ON a.bruger_id = b.bruger_id
+        WHERE a.adgang_godkendt = true
+        ORDER BY a.adgangstidspunkt DESC
+        LIMIT 1
+    """
 
+    with get_connection() as conn:
+        row = conn.execute(query).fetchone()
+
+    if row is None:
+        return None
+
+    tidspunkt, navn = row
+    return {"time": tidspunkt.strftime("%Y-%m-%d %H:%M"), "name": navn}
+
+
+# Gemmer en RFID-scanning i adgangslog og returnerer True, hvis adgangen er godkendt.
+# Kaldes fra den kode, der modtager scanningen fra ESP32'eren (MQTT).
+def register_rfid_scan(kort_unikid):
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT bruger_id FROM rfid_kort WHERE kort_unikid = %s AND aktiv = true",
+            (kort_unikid,),
+        ).fetchone()
+
+        # Godkendt kræver et aktivt kort, der hører til en bruger
+        bruger_id = row[0] if row else None
+        godkendt = bruger_id is not None
+
+        conn.execute(
+            "INSERT INTO adgangslog (bruger_id, kort_id, adgang_godkendt) VALUES (%s, %s, %s)",
+            (bruger_id, kort_unikid, godkendt),
+        )
+
+    logging.info("RFID-scanning: bruger_id=%s godkendt=%s", bruger_id, godkendt)
+    return godkendt
+
+
+# Henter den seneste måling fra tabellen sensordata
+# (rækker uden temperatur og luftfugtighed, fx ren RFID-data, springes over)
+def get_latest_sensor():
+    query = """
+        SELECT temperatur, luftfugtighed, maaletidspunkt
+        FROM sensordata
+        WHERE temperatur IS NOT NULL
+        AND luftfugtighed IS NOT NULL
+        ORDER BY maaletidspunkt DESC
+        LIMIT 1
+    """
+
+    with get_connection() as conn:
+        row = conn.execute(query).fetchone()
+
+    if row is None:
+        return None
+
+    temperatur, luftfugtighed, tidspunkt = row
+    return {
+        "temperature": float(temperatur),
+        "humidity": float(luftfugtighed),
+        "time": tidspunkt.strftime("%H:%M:%S") if tidspunkt else "-",
+    }
+
+
+# Henter de seneste journalnotater fra tabellen journal
+def get_journal():
+    query = """
+        SELECT j.oprettet_dato, b.navn, j.journalnotat
+        FROM journal j
+        LEFT JOIN brugere b ON j.bruger_id = b.bruger_id
+        ORDER BY j.oprettet_dato DESC
+        LIMIT 50
+    """
+
+    with get_connection() as conn:
+        rows = conn.execute(query).fetchall()
+
+    return [
+        {
+            "time": tidspunkt.strftime("%Y-%m-%d %H:%M") if tidspunkt else "-",
+            "author": navn or "Ukendt",
+            "text": notat,
+        }
+        for tidspunkt, navn, notat in rows
+    ]
+
+
+# ---------- Sider og login ----------
 # Forside
 @app.get("/")
 def index():
@@ -281,6 +388,7 @@ def dashboard():
     return render_template("dashboard.html")
 
 
+# ---------- API (kræver login og rolle) ----------
 # Brugeroplysninger
 @app.get("/api/me")
 @app.auth_required(auth, roles=[
@@ -308,8 +416,14 @@ def api_me():
     "projektgruppe"
 ])
 def api_sensor():
-    with lock:
-        data = dict(latest)
+    data = get_latest_sensor()
+
+    # Ingen målinger i databasen endnu
+    if data is None:
+        return jsonify(
+            temperature=None, humidity=None, time="-",
+            temperature_ok=False, cooling=False, open_flap=False
+        )
 
     data["temperature_ok"] = MIN_TEMP <= data["temperature"] <= MAX_TEMP
     data["cooling"] = data["temperature"] > MAX_TEMP
@@ -323,11 +437,21 @@ def api_sensor():
 @app.auth_required(auth, roles=[
     "ejer",
     "sygeplejerske",
-    "afloeser",
     "projektgruppe"
 ])
 def api_access_log():
-    return jsonify(ACCESS_LOG)
+    return jsonify(get_access_log())
+
+
+# Hvem åbnede medicinskabet sidst
+@app.get("/api/access-log/last")
+@app.auth_required(auth, roles=[
+    "ejer",
+    "sygeplejerske",
+    "projektgruppe"
+])
+def api_last_access():
+    return jsonify(get_last_access() or {})
 
 # Journal
 @app.get("/api/journal")
@@ -338,8 +462,8 @@ def api_access_log():
     "projektgruppe"
 ])
 def api_journal():
-    return jsonify(JOURNAL)
-    
+    return jsonify(get_journal())
+
 
 # Databaseoversigt
 @app.get("/database")
@@ -395,13 +519,8 @@ def api_database():
     return jsonify(list(tables.values()))
 
 
-# Start programmet
 if __name__ == "__main__":
-    logging.info("W.A.N.D.A. starter")
-
-    threading.Thread(
-        target=sensor_loop,
-        daemon=True
-    ).start()
-
+    
+    logging.info ("W.A.N.D.A. starter")
+    threading.Thread(target=sensor_loop,daemon=True).start()
     app.run(host="0.0.0.0", port=5000)

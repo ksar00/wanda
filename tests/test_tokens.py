@@ -12,7 +12,7 @@ def test_create_and_read_token():
 
 
 def test_invalid_token():
-    token = "dette-er-ikke-et-gyldigt-token"
+    token = "dette_er_ikke_et_gyldigt_token"
 
     assert read_token(token) is None
 

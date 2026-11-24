@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 
 {% block title %}Overblik W.A.N.D.A.{% endblock title %}
@@ -30,6 +29,12 @@
             <p>Køling: <b id="cooling">–</b></p>
             <p>Ventilationsklap: <b id="flap">–</b></p>
         </div>
+
+        <div class="card">
+            <h3>Sidst åbnet af</h3>
+            <div class="big" id="last-name">–</div>
+            <p id="last-time">–</p>
+        </div>
     </div>
 
     <div class="card wide">
@@ -53,7 +58,7 @@
         <h3>Log</h3>
         <ul id="journal"></ul>
     </div>
-    <a href="/database" id="database-link" class="btn"> Databaseoversigt</a>
+    <a href="/database" id="database-link" class="btn" hidden> Databaseoversigt</a>
     
     <button class="btn" onclick="logout()">Log ud</button>
 
@@ -102,6 +107,10 @@
 
     function opdaterSensor() {
         hentData("/api/sensor/latest").then(data => {
+            if (data.temperature === null) {
+                return;   // ingen målinger i databasen endnu
+            }
+
             document.getElementById("temp").textContent = data.temperature + " °C";
             document.getElementById("hum").textContent = data.humidity + " %";
             document.getElementById("updated").textContent = data.time;
@@ -153,6 +162,13 @@
         });
     }
 
+    function hentSidstAabnet() {
+        hentData("/api/access-log/last").then(data => {
+            document.getElementById("last-name").textContent = data.name || "Ingen endnu";
+            document.getElementById("last-time").textContent = data.time || "–";
+        });
+    }
+
     function logout() {
         sessionStorage.removeItem("token");
         window.location.href = "/login";
@@ -161,9 +177,12 @@
     hentBruger();
     hentAdgangslog();
     hentJournal();
+    hentSidstAabnet();
     opdaterSensor();
 
     setInterval(opdaterSensor, 3000);
+    setInterval(hentAdgangslog, 5000);
+    setInterval(hentSidstAabnet, 5000);
     
 </script>
 
