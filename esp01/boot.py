@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import gc
 gc.collect()
 import network
@@ -81,7 +80,6 @@ else:
     reset()
 
 
-# --- MQTT STARTUP TO RASPBERRY PI ---
 def connect_mqtt():
     print(f"[*] Attempting to connect to MQTT broker at {secrets.MQTT_BROKER}:{secrets.MQTT_PORT}...")
     try:

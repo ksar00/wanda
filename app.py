@@ -1,41 +1,21 @@
 import logging
-import random
 import threading
-import time
-from datetime import datetime
 
 from apiflask import APIFlask
 from flask import jsonify, redirect, render_template, request
 
+from mqtt_modtager import start_mqtt_thread
 from auth.login import check_login
 from auth.tokens import auth, create_token
-
 from psycopg import sql
 from database.db import get_connection
+from auth.permissions import ADMIN_ROLES, DATA_ROLES
+from mqtt_worker import start_mqtt_thread
 
-
-# ---------- Opsætning ----------
 app = APIFlask(__name__)
 
 
-# Logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[
-        logging.FileHandler("wanda.log"),
-        logging.StreamHandler()
-    ],
-)
-
-
-# Grænseværdier fake tal skal ændres
-MIN_TEMP = 2
-MAX_TEMP = 8
-MAX_HUMIDITY = 60
-
-
-# Demodata skal ændres
+#Demodata
 JOURNAL = [
     {
         "time": "2026-11-10 08:15",
@@ -50,27 +30,7 @@ JOURNAL = [
 ]
 
 
-# Falsk sensor, der kører i sin egen tråd
-latest = {
-    "temperature": 5,
-    "humidity": 45,
-    "time": "-"
-}
 
-lock = threading.Lock()
-
-
-def sensor_loop():
-    while True:
-        with lock:
-            latest["temperature"] = round(random.uniform(3, 9), 1)
-            latest["humidity"] = round(random.uniform(40, 70), 1)
-            latest["time"] = datetime.now().strftime("%H:%M:%S")
-
-        time.sleep(3)
-
-
-# ---------- Database ----------
 # Her gemmes bl.a. MQTT- og sensordata, som hjemmesiden henter igen.
 # Tabeller, der skal vises på databaseoversigten
 DATABASE_TABLES = {
@@ -86,10 +46,7 @@ DATABASE_TABLES = {
     "borgere": [
         "borger_id", "navn"
     ],
-    "medicinskabe": [
-        "borger_id", "skab_navn",
-        "min_temperatur", "maks_temperatur"
-    ],
+
     "rfid_kort": [
         "kort_id", "bruger_id", "aktiv"
     ],
@@ -391,12 +348,7 @@ def dashboard():
 # ---------- API (kræver login og rolle) ----------
 # Brugeroplysninger
 @app.get("/api/me")
-@app.auth_required(auth, roles=[
-    "ejer",
-    "sygeplejerske",
-    "afloeser",
-    "projektgruppe"
-])
+@app.auth_required(auth, roles=DATA_ROLES)
 def api_me():
     user = auth.current_user
 
@@ -409,12 +361,7 @@ def api_me():
 
 # Seneste sensordata
 @app.get("/api/sensor/latest")
-@app.auth_required(auth, roles=[
-    "ejer",
-    "sygeplejerske",
-    "afloeser",
-    "projektgruppe"
-])
+@app.auth_required(auth, roles=DATA_ROLES)
 def api_sensor():
     data = get_latest_sensor()
 
@@ -434,33 +381,20 @@ def api_sensor():
 
 # RFID adgangslog
 @app.get("/api/access-log")
-@app.auth_required(auth, roles=[
-    "ejer",
-    "sygeplejerske",
-    "projektgruppe"
-])
+@app.auth_required(auth, roles=DATA_ROLES)
 def api_access_log():
     return jsonify(get_access_log())
 
 
 # Hvem åbnede medicinskabet sidst
 @app.get("/api/access-log/last")
-@app.auth_required(auth, roles=[
-    "ejer",
-    "sygeplejerske",
-    "projektgruppe"
-])
+@app.auth_required(auth, roles=DATA_ROLES)
 def api_last_access():
     return jsonify(get_last_access() or {})
 
 # Journal
 @app.get("/api/journal")
-@app.auth_required(auth, roles=[
-    "ejer",
-    "sygeplejerske",
-    "afloeser",
-    "projektgruppe"
-])
+@app.auth_required(auth, roles=DATA_ROLES)
 def api_journal():
     return jsonify(get_journal())
 
@@ -472,7 +406,7 @@ def database():
 
 # Databaseoversigt - kun ejer og projektgruppe
 @app.get("/api/database")
-@app.auth_required(auth, roles=["projektgruppe"])
+@app.auth_required(auth, roles=ADMIN_ROLES)
 def api_database():
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -521,9 +455,8 @@ def api_database():
 if __name__ == "__main__":
     logging.info("W.A.N.D.A. starter")
 
-    threading.Thread(
-        target=sensor_loop,
-        daemon=True
-    ).start()
+
+    # MQTT-tråd: modtager data fra ESP32'eren og gemmer dem i databasen
+    start_mqtt_thread(register_rfid_scan)
 
     app.run(host="0.0.0.0", port=5000)

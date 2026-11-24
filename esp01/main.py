@@ -1,4 +1,3 @@
-# main.py
 import time
 import ujson
 import secrets
@@ -13,13 +12,13 @@ temp = None
 hum = None
 reed = None
 
-SEND_INTERVAL_MS = 5000  # 5 seconds (5,000 milliseconds)
+SEND_INTERVAL_MS = 5000  #5 seconds
 last_check = time.ticks_ms()
 
 print("[+] main.py started: Sending every 5 seconds...")
 
 while True:
-    # --- STEP 1: Receive UART (temp, hum, reed) ---
+    #Receive UART (temp, hum, reed)
     sensor2 = link.modtag()
     if sensor2 is not None:
         parts = sensor2.split(",")
@@ -32,14 +31,14 @@ while True:
             except ValueError:
                 print("[-] Invalid numbers on UART:", sensor2)
 
-    # --- STEP 2: Read RFID ---
+    #Read RFID 
     card = rfid.read_card()
     if card is not None:
         uid = card["uid"]
         print("Scanned RFID UID:", uid)
         time.sleep(0.5)
 
-    # --- STEP 3: Send every 5 seconds ---
+    #Send every 5 seconds
     now = time.ticks_ms()
     if time.ticks_diff(now, last_check) >= SEND_INTERVAL_MS:
         json_data = {
