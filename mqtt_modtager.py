@@ -1,9 +1,9 @@
-"""Modtager data fra ESP32'eren via MQTT og gemmer dem i databasen.
+"""MQTT på Raspberry Pi'en.
 
-ESP32'eren sender en besked hvert 5. sekund, fx:
-    {"uid": "04A1B2C3", "temp": 5.2, "hum": 45.0, "reed": 0}
-Værdierne er null, hvis de endnu ikke er målt eller scannet.
+Modtager data fra ESP32'eren (måling og RFID) og gemmer dem i databasen.
+Sender også kommandoer til ESP03 (solenoid, cooler, servo).
 """
+
 import json
 import logging
 import os
@@ -11,34 +11,69 @@ import threading
 from pathlib import Path
 
 import paho.mqtt.client as mqtt
+import paho.mqtt.publish as publish
 from dotenv import load_dotenv
 
 from database.db import get_connection
 
 load_dotenv(Path(__file__).resolve().parent / "database" / ".env")
 
-BROKER = os.getenv("MQTT_BROKER", "192.168.4.4")
+BROKER = os.getenv("MQTT_BROKER", "192.168.4.4")  
 PORT = int(os.getenv("MQTT_PORT", "1883"))
 USER = os.getenv("MQTT_USER")
 PASSWORD = os.getenv("MQTT_PASSWORD")
 TOPIC = os.getenv("MQTT_TOPIC", "wanda/test")
 
+COMMAND_TOPIC = os.getenv("MQTT_COMMAND_TOPIC", "wanda/test")
+
 
 def save_measurement(temp, hum, reed):
+    """Gem en måling i tabellen sensordata."""
     with get_connection() as conn:
         conn.execute(
-            "INSERT INTO sensordata (temperatur, luftfugtighed, reed) VALUES (%s, %s, %s)",
+            "INSERT INTO sensordata (temperatur, luftfugtighed, reed) "
+            "VALUES (%s, %s, %s)",
             (temp, hum, reed),
         )
 
 
+def save_actuator(name, value, user_id=None):
+    """Gem en aktuator-kommando (cooler eller servo) i aktuator_log."""
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO aktuator_log (aktuator, vaerdi, bruger_id) "
+            "VALUES (%s, %s, %s)",
+            (name, str(value), user_id),
+        )
+
+
+def send_command(user_id=None, **commands):
+    """Send kommandoer til ESP03 og gem cooler/servo i databasen.
+
+    Eksempler:
+        send_command(solenoid="ON", user_id=3)
+        send_command(cooler="ON")
+        send_command(servo=90)
+    """
+    publish.single(
+        COMMAND_TOPIC,
+        json.dumps(commands),
+        hostname=BROKER,
+        port=PORT,
+        auth={"username": USER, "password": PASSWORD},
+    )
+    for name, value in commands.items():
+        if name != "solenoid":  # åbninger ligger allerede i adgangslog
+            save_actuator(name, value, user_id)
+
+
 def handle_message(message, on_scan):
-    """Saves the measurement and passes on a chip number, if there is one."""
-    try:
-        data = json.loads(message)
-    except ValueError:
-        logging.warning("Invalid MQTT message ignored")
-        return
+    """Behandl en besked fra ESP32'eren.
+
+    Beskeden er JSON, fx {"temp": 5.1, "hum": 40, "reed": 0, "uid": "04 A1 B2 C3"}.
+    on_scan kaldes med chipnummeret, hvis der er et.
+    """
+    data = json.loads(message)
 
     temp = data.get("temp")
     hum = data.get("hum")
@@ -46,6 +81,7 @@ def handle_message(message, on_scan):
 
     if temp is not None and hum is not None:
         save_measurement(temp, hum, reed)
+        logging.info("Måling gemt: temp=%s hum=%s reed=%s", temp, hum, reed)
 
     uid = data.get("uid")
     if uid:
@@ -53,25 +89,19 @@ def handle_message(message, on_scan):
 
 
 def listen(on_scan):
-    """Connects to the broker and listens. Runs in its own thread."""
+    """Forbind til brokeren og lyt for evigt. Kører i sin egen tråd."""
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
-
-    if USER and PASSWORD:
-        client.username_pw_set(USER, PASSWORD)
+    client.username_pw_set(USER, PASSWORD)
 
     def on_connect(client, userdata, flags, reason_code, properties):
-        if reason_code.is_failure:
-            logging.error("MQTT connection refused: %s", reason_code)
-            return
-        logging.info("MQTT connected, listening on %s", TOPIC)
         client.subscribe(TOPIC)
+        logging.info("MQTT forbundet, lytter på %s", TOPIC)
 
     def on_message(client, userdata, msg):
         try:
-            handle_message(msg.payload, on_scan)
+            handle_message(msg.payload.decode("utf-8"), on_scan)
         except Exception:
-            # The thread must not stop because one message failed
-            logging.exception("Error while handling MQTT message")
+            logging.exception("Fejl i MQTT-besked")
 
     client.on_connect = on_connect
     client.on_message = on_message
@@ -81,5 +111,5 @@ def listen(on_scan):
 
 
 def start_mqtt_thread(on_scan):
-    """Starts the MQTT thread. on_scan(uid) is called when a chip number arrives."""
+    """Start MQTT-lytteren i en baggrundstråd (daemon)."""
     threading.Thread(target=listen, args=(on_scan,), daemon=True).start()

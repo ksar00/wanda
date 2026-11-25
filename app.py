@@ -1,14 +1,30 @@
+"""W.A.N.D.A. - web server and API for the smart medicine cabinet.
+
+This file contains:
+- helper functions that read and write data in PostgreSQL
+- the website pages (login, overview, journal, database overview)
+- the API under /api/, which requires a token and a role
+
+The MQTT receiver is in mqtt_modtager.py and is started at the bottom of this file.
+"""
+
 import logging
+import threading
 
 from apiflask import APIFlask
 from flask import jsonify, redirect, render_template, request
 
-from mqtt_modtager import start_mqtt_thread
+from mqtt_modtager import send_command, start_mqtt_thread
 from auth.login import check_login
 from auth.tokens import TOKEN_LIFETIME_SECONDS, auth, create_token, read_token
 from auth.users import get_user
 from database.db import get_connection
 from auth.permissions import ADMIN_ROLES, DATA_ROLES
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+)
 
 app = APIFlask(__name__)
 
@@ -19,14 +35,19 @@ MAX_HUMIDITY = 60
 
 
 
-#Henter de seneste RFID-registreringer fra tabellen "adgangslog"
+
 def get_access_log():
+    """Get the 10 latest RFID scans from the table adgangslog.
+
+    Returns a list with time, name and whether access was granted.
+    Unknown chips (without a user) are shown as "Ukendt chip".
+    """
     query = """
         SELECT a.adgangstidspunkt, b.navn, a.adgang_godkendt
         FROM adgangslog a
         LEFT JOIN brugere b ON a.bruger_id = b.bruger_id
         ORDER BY a.adgangstidspunkt DESC
-        LIMIT 50
+        LIMIT 10
     """
 
     with get_connection() as conn:
@@ -42,8 +63,11 @@ def get_access_log():
     ]
 
 
-#Henter den seneste godkendte adgang (hvem der sidst kom ind i medicinskabet)
 def get_last_access():
+    """Get the latest granted access, who opened the cabinet last.
+
+    Returns a dictionary with time and name, or None if nobody has opened it yet.
+    """
     query = """
         SELECT a.adgangstidspunkt, b.navn
         FROM adgangslog a
@@ -63,9 +87,16 @@ def get_last_access():
     return {"time": tidspunkt.strftime("%Y-%m-%d %H:%M"), "name": navn}
 
 
-#Gemmer en RFID-scanning i adgangslog og returnerer True, hvis adgangen er godkendt.
-#Kaldes fra mqtt_modtager.py
 def register_rfid_scan(kort_unikid):
+    """Save an RFID scan in adgangslog and open the cabinet if allowed.
+
+    Called from mqtt_modtager.py when the ESP32 sends a chip number.
+    Access is only granted if the card exists in rfid_kort, is active
+    and belongs to a user. If granted, the solenoid is switched on for
+    5 seconds.
+
+    Returns True if access is granted, otherwise False.
+    """
     with get_connection() as conn:
         row = conn.execute(
             "SELECT bruger_id FROM rfid_kort WHERE kort_unikid = %s AND aktiv = true",
@@ -82,12 +113,24 @@ def register_rfid_scan(kort_unikid):
         )
 
     logging.info("RFID-scanning: bruger_id=%s godkendt=%s", bruger_id, godkendt)
+
+    # Godkendt kort: åbn skabet i 5 sekunder (kommando til ESP03 -> ESP04)
+    if godkendt:
+        send_command(solenoid="ON", user_id=bruger_id)
+        threading.Timer(
+            5, send_command, kwargs={"solenoid": "OFF", "user_id": bruger_id}
+        ).start()
+
     return godkendt
 
 
-#Henter den seneste måling fra tabellen sensordata
-#rækker uden temperatur og luftfugtighed, fx ren RFID-data, springes over
 def get_latest_sensor():
+    """Get the latest data from the table sensordata.
+
+    Rows without temperature and humidity, e.g. pure RFID data, are skipped.
+    Returns temperature, humidity and time, or None if there are no
+    measurements yet.
+    """
     query = """
         SELECT temperatur, luftfugtighed, maaletidspunkt
         FROM sensordata
@@ -111,14 +154,17 @@ def get_latest_sensor():
     }
 
 
-#Henter de seneste journalnotater fra tabellen journal
 def get_journal():
+    """Get the 10 latest journal notes from the table journal.
+
+    Returns a list with time, author and text. The newest note comes first.
+    """
     query = """
         SELECT j.oprettet_dato, b.navn, j.journalnotat
         FROM journal j
         LEFT JOIN brugere b ON j.bruger_id = b.bruger_id
         ORDER BY j.oprettet_dato DESC
-        LIMIT 50
+        LIMIT 10
     """
 
     with get_connection() as conn:
@@ -135,7 +181,11 @@ def get_journal():
 
 
 def add_journal_note(bruger_id, tekst):
-    """Gemmer et notat i journalen for den (eneste) borger. Returnerer False, hvis der ingen borger er."""
+    """Save a journal note for the (only) patient.
+
+    The note is saved together with the user who wrote it.
+    Returns False if there is no patient in the database.
+    """
     query = """
         INSERT INTO journal (borger_id, bruger_id, journalnotat)
         SELECT borger_id, %s, %s FROM borgere ORDER BY borger_id LIMIT 1
@@ -148,11 +198,18 @@ def add_journal_note(bruger_id, tekst):
     return row is not None
 
 
-#Samler sensorværdier og status til dashboardet og API'et
 def get_sensor_status():
+    """Collect sensor values and status for the dashboard and the API.
+
+    Besides temperature, humidity and time, it calculates:
+    - temperature_ok: the temperature is between MIN_TEMP and MAX_TEMP
+    - cooling: cooling should be on (too warm)
+    - open_flap: the vent flap should be open (too humid)
+
+    If there are no measurements yet, empty values are returned.
+    """
     data = get_latest_sensor()
 
-   
     if data is None:
         return {
             "temperature": None, "humidity": None, "time": "-",
@@ -166,20 +223,15 @@ def get_sensor_status():
     return data
 
 
-# Tjekker et journalnotat. Returnerer en fejltekst, eller None hvis notatet er i orden.
-def note_error(tekst):
-    if not tekst:
-        return "Notatet er tomt"
+# ---------- Login og roller ----------
 
-    if len(tekst) > 1000:
-        return "Notatet er for langt (max 1000 tegn)"
-
-    return None
-
-
-#Hjemmesiden gemmer login-tokenet i en cookie
-#Returnerer brugeren, eller None hvis man ikke er logget ind.
 def get_logged_in_user():
+    """Get the logged-in user from the login cookie.
+
+    The website stores the login token in a cookie. Returns the user
+    (with roles), or None if the user is not logged in or the token is
+    invalid or expired.
+    """
     token = request.cookies.get("token")
 
     if not token:
@@ -193,27 +245,37 @@ def get_logged_in_user():
     return get_user(user_id)
 
 
-# True, hvis brugeren har mindst én af rollerne
 def has_role(user, roles):
+    """Return True if the user has at least one of the roles in the list."""
     return any(role in roles for role in user["roller"])
 
 
-# Gør den indloggede bruger tilgængelig i alle skabeloner (bruges i menuen)
 @app.context_processor
 def add_user_to_templates():
+    """Make the logged-in user available in all templates as current_user.
+
+    Used in the menu to show "Log ind" or "Log ud".
+    """
     return {"current_user": get_logged_in_user()}
 
 
+# ---------- Sider ----------
 
-# Forside
 @app.get("/")
 def index():
+    """The front page."""
     return render_template("index.html")
 
 
-#Login: JSON giver et token (API), en formular giver en cookie (hjemmesiden)
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    """Login.
+
+    GET shows the login page.
+    POST with JSON returns a token (for the API). POST with a form sets a
+    cookie and redirects the user to the overview (for the website).
+    Only roles in DATA_ROLES in permissions.py get access to the website.
+    """
 
     if request.method == "GET":
         return render_template("login.html")
@@ -234,7 +296,6 @@ def login():
             "token_type": "Bearer"
         })
 
-    #Hjemmesiden: formular ind, cookie ud
     brugernavn = request.form.get("brugernavn", "").strip()
     adgangskode = request.form.get("adgangskode", "")
 
@@ -261,9 +322,9 @@ def login():
     return response
 
 
-#Logout: sletter cookien
 @app.get("/logout")
 def logout():
+    """Log out by deleting the cookie and send the user to the front page."""
     response = redirect("/")
     response.delete_cookie("token")
     return response
@@ -271,6 +332,10 @@ def logout():
 
 @app.get("/dashboard")
 def dashboard():
+    """The overview: sensor data, last access, RFID log and journal.
+
+    Requires login and a role in DATA_ROLES, otherwise the user is sent to login.
+    """
     user = get_logged_in_user()
 
     if user is None or not has_role(user, DATA_ROLES):
@@ -287,9 +352,14 @@ def dashboard():
     )
 
 
-#Nyt journalnotat (formular)
 @app.route("/journal/ny", methods=["GET", "POST"])
 def new_note():
+    """Form for a new journal note.
+
+    GET shows the form. POST saves the note and sends the user back to the
+    overview. On an error the form is shown again with the error text.
+    Requires login and a role in DATA_ROLES.
+    """
     user = get_logged_in_user()
 
     if user is None or not has_role(user, DATA_ROLES):
@@ -311,71 +381,13 @@ def new_note():
     return redirect("/dashboard")
 
 
-#API (kræver login og rolle) _
-#Brugeroplysninger
-@app.get("/api/me")
-@app.auth_required(auth, roles=DATA_ROLES)
-def api_me():
-    user = auth.current_user
-
-    return jsonify(
-        navn=user["navn"],
-        brugernavn=user["brugernavn"],
-        roller=user["roller"]
-    )
-
-
-# Seneste sensordata
-@app.get("/api/sensor/latest")
-@app.auth_required(auth, roles=DATA_ROLES)
-def api_sensor():
-    return jsonify(get_sensor_status())
-
-
-# RFID adgangslog
-@app.get("/api/access-log")
-@app.auth_required(auth, roles=DATA_ROLES)
-def api_access_log():
-    return jsonify(get_access_log())
-
-
-# Hvem åbnede medicinskabet sidst
-@app.get("/api/access-log/last")
-@app.auth_required(auth, roles=DATA_ROLES)
-def api_last_access():
-    return jsonify(get_last_access() or {})
-
-# Journal
-@app.get("/api/journal")
-@app.auth_required(auth, roles=DATA_ROLES)
-def api_journal():
-    return jsonify(get_journal())
-
-
-# Nyt journalnotat
-@app.post("/api/journal")
-@app.auth_required(auth, roles=DATA_ROLES)
-def api_add_journal():
-    data = request.get_json(silent=True) or {}
-    tekst = str(data.get("text", "")).strip()
-
-    error = note_error(tekst)
-
-    if error:
-        return jsonify(error=error), 400
-
-    user = auth.current_user
-
-    if not add_journal_note(user["bruger_id"], tekst):
-        return jsonify(error="Der er ingen borger i databasen"), 400
-
-    logging.info("Journalnotat gemt af %s", user["brugernavn"])
-    return jsonify(ok=True), 201
-
-
-# Databaseoversigt (side) - kun projektgruppe
 @app.get("/database")
 def database():
+    """Database overview (page). Only for the roles in ADMIN_ROLES (the project group).
+
+    Other roles are sent back to the overview, and users who are not
+    logged in are sent to login.
+    """
     user = get_logged_in_user()
 
     if user is None:
@@ -386,8 +398,13 @@ def database():
 
     return render_template("database.html", tables=get_table_structure())
 
-# Henter tabeller og kolonner til databaseoversigten
+
 def get_table_structure():
+    """Get tables and columns from the database for the database overview.
+
+    Returns a list with one dict per table, with the column names, data
+    types and any foreign keys. Only shows the structure, not the data itself.
+    """
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute("""
@@ -433,18 +450,85 @@ def get_table_structure():
     return list(tables.values())
 
 
-# Databaseoversigt api
+# ---------- API (kræver token og rolle) ----------
+
+@app.get("/api/me")
+@app.auth_required(auth, roles=DATA_ROLES)
+def api_me():
+    """Information about the logged-in user: name, username and roles."""
+    user = auth.current_user
+
+    return jsonify(
+        navn=user["navn"],
+        brugernavn=user["brugernavn"],
+        roller=user["roller"]
+    )
+
+
+@app.get("/api/sensor/latest")
+@app.auth_required(auth, roles=DATA_ROLES)
+def api_sensor():
+    """Latest temperature and humidity, plus status for cooling and vent flap."""
+    return jsonify(get_sensor_status())
+
+
+@app.get("/api/access-log")
+@app.auth_required(auth, roles=DATA_ROLES)
+def api_access_log():
+    """RFID access log: the 10 latest scans."""
+    return jsonify(get_access_log())
+
+
+@app.get("/api/access-log/last")
+@app.auth_required(auth, roles=DATA_ROLES)
+def api_last_access():
+    """Who opened the cabinet last. Empty response if nobody has opened it yet."""
+    return jsonify(get_last_access() or {})
+
+
+@app.get("/api/journal")
+@app.auth_required(auth, roles=DATA_ROLES)
+def api_journal():
+    """Journal notes: the 10 latest."""
+    return jsonify(get_journal())
+
+
+@app.post("/api/journal")
+@app.auth_required(auth, roles=DATA_ROLES)
+def api_add_journal():
+    """Save a new journal note.
+
+    Expects JSON with the field "text". Responds 201 on success and 400 if
+    the note is empty, too long, or there is no patient.
+    """
+    data = request.get_json(silent=True) or {}
+    tekst = str(data.get("text", "")).strip()
+
+    error = note_error(tekst)
+
+    if error:
+        return jsonify(error=error), 400
+
+    user = auth.current_user
+
+    if not add_journal_note(user["bruger_id"], tekst):
+        return jsonify(error="Der er ingen borger i databasen"), 400
+
+    logging.info("Journalnotat gemt af %s", user["brugernavn"])
+    return jsonify(ok=True), 201
+
+
 @app.get("/api/database")
 @app.auth_required(auth, roles=ADMIN_ROLES)
 def api_database():
+    """Database overview (API): tables and columns. Only for the project group."""
     return jsonify(get_table_structure())
 
 
 if __name__ == "__main__":
     logging.info("W.A.N.D.A. starter")
 
-
-    # MQTT
+  
     start_mqtt_thread(register_rfid_scan)
 
     app.run(host="0.0.0.0", port=5000)
