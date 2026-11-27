@@ -26,20 +26,21 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
 )
-
+# Skjul linjerne om hver side-forespørgsel (GET /dashboard osv.)
+logging.getLogger("werkzeug").setLevel(logging.WARNING)
 app = APIFlask(__name__)
 
 # Grænser for medicinskabet
 MIN_TEMP = 2
 MAX_TEMP = 8
-MAX_HUMIDITY = 60
+MAX_HUMIDITY = 45
 
 # Value from the reed switch (door contact) when the cabinet is closed
 REED_CLOSED_VALUE = 1
 
 
 def get_access_log():
-    """Get the 10 latest RFID scans from the table adgangslog.
+    """Get the 05 latest RFID scans from the table adgangslog.
 
     Returns a list with time, name and whether access was granted.
     Unknown chips (without a user) are shown as "Ukendt chip".
@@ -49,7 +50,7 @@ def get_access_log():
         FROM adgangslog a
         LEFT JOIN brugere b ON a.bruger_id = b.bruger_id
         ORDER BY a.adgangstidspunkt DESC
-        LIMIT 10
+        LIMIT 5
     """
 
     with get_connection() as conn:
@@ -76,7 +77,7 @@ def get_last_access():
         JOIN brugere b ON a.bruger_id = b.bruger_id
         WHERE a.adgang_godkendt = true
         ORDER BY a.adgangstidspunkt DESC
-        LIMIT 1
+        LIMIT 5
     """
 
     with get_connection() as conn:
