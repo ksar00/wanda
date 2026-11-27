@@ -3,7 +3,10 @@ from auth.users import get_user_by_username
 
 
 def create_user(navn: str, brugernavn: str, adgangskode: str) -> int:
-    """Opretter en bruger med et hashet password."""
+    """Create a user with a hashed password.
+
+    Returns the new user's bruger_id. Raises ValueError if a field is empty.
+    """
 
     if not navn.strip() or not brugernavn.strip() or not adgangskode:
         raise ValueError("Alle felter skal udfyldes.")
@@ -28,7 +31,7 @@ def create_user(navn: str, brugernavn: str, adgangskode: str) -> int:
 
 
 def check_login(brugernavn: str, adgangskode: str) -> dict | None:
-    """Returnerer brugeren, hvis loginoplysningerne er korrekte."""
+    """Return the user if the login details are correct, otherwise None."""
 
     from werkzeug.security import check_password_hash
 
