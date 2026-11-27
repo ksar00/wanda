@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block title %}Nyt notat – W.A.N.D.A.{% endblock title %}
+
+{% block content %}
+
+<div class="page narrow">
+    <div class="card form-card">
+        <h2>Nyt notat om Jens</h2>
+
+        <form method="post" action="/journal/ny">
+            <label for="text">Notat</label>
+            <textarea
+                id="text"
+                name="text"
+                rows="6"
+                maxlength="1000"
+                required
+                style="width:100%; box-sizing:border-box;"
+            >{{ text or "" }}</textarea>
+
+            <button class="btn full" type="submit">Gem notat</button>
+        </form>
+
+        {% if error %}<div id="error">{{ error }}</div>{% endif %}
+
+        <p><a href="/dashboard">Tilbage til overblik</a></p>
+    </div>
+</div>
+
+{% endblock %}

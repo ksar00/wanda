@@ -1,0 +1,321 @@
+
+/* Grundlæggende design på siden */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #f4f7f9;
+    color: #1d2b36;
+    line-height: 1.5;
+}
+
+a {
+    color: inherit;
+}
+
+h1, h2, h3 {
+    line-height: 1.2;
+}
+
+/* Menu øverst på siden */
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 24px;
+    background: #ffffff;
+    border-bottom: 1px solid #dde5ea;
+}
+
+.brand {
+    font-weight: 800;
+    font-size: 20px;
+    text-decoration: none;
+    color: #4072ca;
+}
+
+.nav-links a {
+    margin-left: 18px;
+    text-decoration: none;
+    color: #5f7080;
+    font-weight: 500;
+}
+
+.nav-links a:hover {
+    color: #1d2b36;
+}
+
+/* Forsiden med overskrift og baggrundsbillede */
+.hero {
+    min-height: 70vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 20px;
+    background:
+        linear-gradient(rgba(10, 40, 50, .55), rgba(10, 40, 50, .65)),
+        url("hero.jpg") center / cover,
+        linear-gradient(135deg, #173974, #134e5e);
+    color: #ffffff;
+}
+
+.overlay {
+    max-width: 680px;
+}
+
+.overlay h1 {
+    font-size: clamp(36px, 7vw, 60px);
+    margin: 0 0 12px;
+}
+
+.overlay p {
+    font-size: 19px;
+    margin: 0 0 28px;
+}
+
+/* Knapper på forsiden */
+.buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+/* Udseendet på knapperne */
+.btn {
+    display: inline-block;
+    padding: 12px 24px;
+    border-radius: 8px;
+    background: #0f448a;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.hero .btn {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #0f4c58;
+}
+
+.btn-outline, .hero .btn-outline {
+    background: transparent;
+    border-color: #ffffff;
+    color: #ffffff;
+}
+
+.btn-ghost {
+    background: transparent;
+    color: #1d2b36;
+    border-color: #dde5ea;
+    padding: 8px 14px;
+    font-size: 14px;
+    margin-left: 10px;
+}
+
+.btn.full {
+    width: 100%;
+    margin-top: 18px;
+}
+
+/* Sektion med information og bokse */
+.info-section {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 56px 20px;
+    text-align: center;
+}
+
+.info-section > p {
+    max-width: 640px;
+    margin: 0 auto 32px;
+    color: #5f7080;
+}
+
+/* Placerer boksene ved siden af hinanden */
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    text-align: left;
+}
+
+/* Udseendet på hver boks */
+.card {
+    background: #ffffff;
+    border: 1px solid #dde5ea;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.card h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
+}
+
+.card p {
+    margin: 0 0 6px;
+    color: #5f7080;
+    font-size: 15px;
+}
+
+/* Sider med tekst og indhold */
+.page {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 28px 20px 48px;
+}
+
+/* Gør siden smallere */
+.page.narrow {
+    max-width: 420px;
+    padding-top: 56px;
+}
+
+/* Overskrift på undersider */
+.page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.page-head h2 {
+    margin: 0;
+}
+
+.card.wide {
+    margin-top: 16px;
+}
+
+.form-card h2 {
+    margin-top: 0;
+}
+
+.muted {
+    color: #5f7080;
+}
+
+.big {
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-bottom: 8px;
+}
+
+/* Felter hvor brugeren kan skrive */
+label {
+    display: block;
+    font-size: 14px;
+    margin: 14px 0 4px;
+}
+
+input {
+    width: 100%;
+    padding: 10px;
+    font-size: 16px;
+    border-radius: 8px;
+    border: 1px solid #dde5ea;
+    background: #f4f7f9;
+    color: #1d2b36;
+}
+
+/* Viser en fejlbesked */
+#error {
+    color: #c0392b;
+    font-size: 14px;
+    min-height: 20px;
+    margin-top: 10px;
+}
+
+/* Lille tekst med ekstra information */
+.demo {
+    font-size: 12px;
+    color: #5f7080;
+    margin-top: 14px;
+}
+
+/* Små mærker der viser status */
+.badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid currentColor;
+}
+
+/* Farver til forskellige statusser */
+.ok {
+    color: #1a7f4b;
+}
+
+.bad {
+    color: #c0392b;
+}
+
+.warn {
+    color: #b9770e;
+}
+
+/* Gør tabellen mulig at scrolle på små skærme */
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+th, td {
+    text-align: left;
+    padding: 8px 6px;
+    border-bottom: 1px solid #dde5ea;
+}
+
+th {
+    color: #5f7080;
+    font-weight: 600;
+}
+
+/* Fjerner standarddesign fra lister */
+ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+li {
+    padding: 10px 0;
+    border-bottom: 1px solid #dde5ea;
+    font-size: 14px;
+}
+
+li:last-child {
+    border-bottom: none;
+}
+
+li .meta {
+    color: #5f7080;
+    font-size: 12px;
+    display: block;
+}
+
+/* Tekst nederst på siden */
+.footer {
+    text-align: center;
+    padding: 24px;
+    color: #5f7080;
+    font-size: 13px;
+    border-top: 1px solid #dde5ea;
+}

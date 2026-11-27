@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block title %}Journal | W.A.N.D.A.{% endblock title %}
+
+{% block content %}
+
+<div class="page">
+
+    <div class="page-head">
+        <h2>Journal{% if patient %} – {{ patient.name }}{% endif %}</h2>
+        <span class="muted">Logget ind som {{ user.navn }} ({{ user.roller | join(", ") }})</span>
+    </div>
+
+    {% if patient %}
+    <div class="card">
+        <h3>Oplysninger</h3>
+        <table>
+            <tbody>
+                <tr><th>Navn</th><td>{{ patient.name }}</td></tr>
+                <tr><th>Fødselsdato</th><td>{{ patient.birth_date or "–" }}</td></tr>
+                <tr><th>Alder</th><td>{{ patient.age ~ " år" if patient.age is not none else "–" }}</td></tr>
+                <tr><th>Boks nr.</th><td>{{ patient.box if patient.box is not none else "–" }}</td></tr>
+                <tr><th>Noter</th><td>{{ patient.notes or "–" }}</td></tr>
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="card"><p>Der er ingen borger i databasen.</p></div>
+    {% endif %}
+
+    <div class="card wide">
+        <h3>Journalnotater</h3>
+
+        <a href="/journal/ny" class="btn">Skriv nyt notat</a>
+
+        <ul>
+            {% for entry in journal %}
+            <li>
+                <span class="meta">{{ entry.time }} · {{ entry.author }}</span>
+                {{ entry.text }}
+            </li>
+            {% else %}
+            <li>Ingen notater endnu.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <a href="/dashboard" class="btn">Tilbage til overblik</a>
+
+</div>
+
+{% endblock content %}

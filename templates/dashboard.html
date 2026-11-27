@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+
+{% block title %}Overblik W.A.N.D.A.{% endblock title %}
+
+{# Siden hentes igen hvert 5. sekund, så tallene er friske #}
+{% block head %}<meta http-equiv="refresh" content="2">{% endblock head %}
+
+{% block content %}
+
+<div class="page">
+
+    <div class="page-head">
+        <h2>Overblik</h2>
+        <span class="muted">Logget ind som {{ user.navn }}</span>
+    </div>
+
+    <div class="cards">
+        <div class="card">
+            <h3>Temperatur</h3>
+            <div class="big">
+                {% if sensor.temperature is not none %}{{ sensor.temperature }} °C{% else %}–{% endif %}
+            </div>
+            <p>Status:
+                {% if sensor.temperature is none %}
+                <b>–</b>
+                {% elif sensor.temperature_ok %}
+                <b class="badge ok">OK</b>
+                {% elif sensor.cooling %}
+                <b class="badge bad">For høj temperatur</b>
+                {% else %}
+                <b class="badge bad">For lav temperatur</b>
+                {% endif %}
+            </p>
+            <p>Opdateret: {{ sensor.time }}</p>
+        </div>
+
+        <div class="card">
+            <h3>Fugtighed</h3>
+            <div class="big">
+                {% if sensor.humidity is not none %}{{ sensor.humidity }} %{% else %}–{% endif %}
+            </div>
+            <p>Status:
+                {% if sensor.humidity is none %}
+                <b>–</b>
+                {% elif sensor.humidity_ok %}
+                <b class="badge ok">OK</b>
+                {% else %}
+                <b class="badge bad">For høj fugtighed</b>
+                {% endif %}
+            </p>
+            <p>Opdateret: {{ sensor.time }}</p>
+        </div>
+
+        <div class="card">
+            <h3>Styring</h3>
+            <p>Køling: <b>{{ "Tændt" if sensor.cooling else "Slukket" }}</b></p>
+            <p>Ventilationsklap: <b>{{ "Åben" if sensor.open_flap else "Lukket" }}</b></p>
+            <p>Skab:
+                {% if sensor.door_closed is none %}
+                <b>–</b>
+                {% elif sensor.door_closed %}
+                <b class="badge ok">Lukket</b>
+                {% else %}
+                <b class="badge warn">Åbent</b>
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="card">
+            <h3>Sidst åbnet af</h3>
+            <div class="big">{{ last.name if last else "Ingen endnu" }}</div>
+            <p>{{ last.time if last else "–" }}</p>
+        </div>
+
+        <div class="card">
+            <h3>Borger</h3>
+            {% if patient %}
+            <div class="big">{{ patient.name }}</div>
+            <p>Alder: <b>{{ patient.age if patient.age is not none else "–" }} år</b></p>
+            <p>Boks nr. <b>{{ patient.box if patient.box is not none else "–" }}</b></p>
+            <p><a href="/journal">Se journal</a></p>
+            {% else %}
+            <div class="big">–</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card wide">
+        <h3>Åbningslog</h3>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Tidspunkt</th>
+                        <th>Hvem</th>
+                        <th>Resultat</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in access_log %}
+                    <tr>
+                        <td>{{ row.time }}</td>
+                        <td>{{ row.name }}</td>
+                        <td>{{ "Godkendt" if row.granted else "Afvist" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card wide">
+        <h3>Journal – Jens</h3>
+
+        <a href="/journal/ny" class="btn">Skriv nyt notat</a>
+
+        <ul>
+            {% for entry in journal %}
+            <li>
+                <span class="meta">{{ entry.time }} · {{ entry.author }}</span>
+                {{ entry.text }}
+            </li>
+            {% else %}
+            <li>Ingen notater endnu.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    {% if can_see_database %}
+    <a href="/database" class="btn">Databaseoversigt</a>
+    {% endif %}
+
+    <a href="/logout" class="btn">Log ud</a>
+
+</div>
+
+{% endblock %}

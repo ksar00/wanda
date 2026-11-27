@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Databaseoversigt | W.A.N.D.A.{% endblock title %}
+
+{% block content %}
+
+<div class="page">
+
+    <div class="page-head">
+        <h2>Wanda_db databaseoversigt</h2>
+    </div>
+
+    {% for table in tables %}
+    <details class="card">
+        <summary><strong>{{ table.table }}</strong></summary>
+
+        <div class="table-wrap">
+            <h4>Kolonner og relationer</h4>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Kolonne</th>
+                        <th>Datatype</th>
+                        <th>Nøgle</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for column in table.columns %}
+                    <tr>
+                        <td>{{ column.name }}</td>
+                        <td>{{ column.type }}</td>
+                        <td>{{ "FK" if column.foreign_key else "-" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {% endfor %}
+
+    <a href="/dashboard" class="btn">Tilbage til overblik</a>
+
+</div>
+
+{% endblock content %}
