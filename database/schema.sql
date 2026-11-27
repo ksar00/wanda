@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS brugere (
     bruger_id         SERIAL PRIMARY KEY,
     navn              TEXT NOT NULL,
     brugernavn        TEXT UNIQUE,
-    adgangskode_hash  TEXT,                       -- bcrypt-hash, aldrig klartekst
+    adgangskode_hash  TEXT,                      
     oprettet_dato     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
