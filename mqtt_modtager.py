@@ -7,6 +7,7 @@ Also sends commands to ESP03 (solenoid, cooler, servo).
 import json
 import logging
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from database.db import get_connection
 
 load_dotenv(Path(__file__).resolve().parent / "database" / ".env")
 
-BROKER = os.getenv("MQTT_BROKER", "192.168.4.4")  # Pi'en er selv brokeren
+BROKER = os.getenv("MQTT_BROKER", "127.0.0.1")  # Pi'en er selv brokeren
 PORT = int(os.getenv("MQTT_PORT", "1883"))
 USER = os.getenv("MQTT_USER")
 PASSWORD = os.getenv("MQTT_PASSWORD")
@@ -27,7 +28,7 @@ TOPIC = os.getenv("MQTT_TOPIC", "wanda/test")
 # Skal være samme topic som ESP03 har i secrets.MQTT_TOPIC
 COMMAND_TOPIC = os.getenv("MQTT_COMMAND_TOPIC", "wanda/test")
 
-# Vent flap (servo): ON (open) above 60 % humidity, OFF (closed) at 60 % or below.
+# Vent flap (servo): ON (open) above 45 % humidity, OFF (closed) at 45 % or below.
 # The angles for ON and OFF are set on ESP03.
 MAX_HUMIDITY = 45  # same limit as MAX_HUMIDITY in app.py
 
@@ -37,8 +38,12 @@ MAX_HUMIDITY = 45  # same limit as MAX_HUMIDITY in app.py
 MAX_TEMP = 8  # same limit as MAX_TEMP in app.py
 COOLER_OFF_BELOW = 5
 
+# Et gyldigt chipnummer: 4-30 tegn med hex-cifre, mellemrum, kolon eller bindestreg
+# (fx "04 A1 B2 C3" eller "04:A1:B2:C3"). Ret den, hvis ESP01 sender et andet format.
+UID_PATTERN = re.compile(r"^[0-9A-Fa-f :\-]{4,30}$")
+
 # Danish names used in the log messages (the commands themselves are unchanged)
-DISPLAY_NAMES = {"cooler": "køleelement"}
+DISPLAY_NAMES = {"cooler": "kølelement", "solenoid": "solenoide", "servo": "ventilationsklap"}
 
 # Current state. None = unknown until the first measurement.
 # Only the MQTT thread uses them, so no Lock is needed.
@@ -69,6 +74,10 @@ def save_actuator(name, value, user_id=None):
 def send_command(user_id=None, **commands):
     """Send commands to ESP03 and save them in aktuator_log.
 
+    Examples:
+        send_command(solenoid="ON", user_id=bruger_id)  # open the cabinet
+        send_command(cooler="ON")                       # switch the cooler on
+        send_command(servo="ON")                        # open the vent flap
     """
     publish.single(
         COMMAND_TOPIC,
@@ -145,7 +154,11 @@ def handle_message(message, on_scan):
 
     uid = data.get("uid")
     if uid:
-        on_scan(str(uid).strip())
+        uid = str(uid).strip()
+        if UID_PATTERN.match(uid):
+            on_scan(uid)
+        else:
+            logging.warning("Ugyldigt chipnummer ignoreret: %r", uid)
 
 
 def listen(on_scan):
