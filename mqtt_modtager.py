@@ -1,7 +1,7 @@
-"""MQTT på Raspberry Pi'en.
+"""MQTT on the Raspberry Pi.
 
-Modtager data fra ESP32'eren (måling og RFID) og gemmer dem i databasen.
-Sender også kommandoer til ESP03 (solenoid, cooler, servo).
+Receives data from the ESP32 (measurements and RFID) and saves it in the database.
+Also sends commands to ESP03 (solenoid, cooler, servo).
 """
 
 import json
@@ -18,17 +18,34 @@ from database.db import get_connection
 
 load_dotenv(Path(__file__).resolve().parent / "database" / ".env")
 
-BROKER = os.getenv("MQTT_BROKER", "192.168.4.4")  
+BROKER = os.getenv("MQTT_BROKER", "192.168.4.4")  # Pi'en er selv brokeren
 PORT = int(os.getenv("MQTT_PORT", "1883"))
 USER = os.getenv("MQTT_USER")
 PASSWORD = os.getenv("MQTT_PASSWORD")
 TOPIC = os.getenv("MQTT_TOPIC", "wanda/test")
 
+# Skal være samme topic som ESP03 har i secrets.MQTT_TOPIC
 COMMAND_TOPIC = os.getenv("MQTT_COMMAND_TOPIC", "wanda/test")
+
+# Vent flap (servo): open (90) above 60 % humidity, closed (0) at 60 % or below
+FLAP_OPEN_ANGLE = 90
+FLAP_CLOSED_ANGLE = 0
+MAX_HUMIDITY = 60  # same limit as MAX_HUMIDITY in app.py
+
+# Cooler: keeps the temperature between 2 and 8 degrees.
+# It starts above MAX_TEMP and stops at COOLER_OFF_BELOW, well above 2 degrees,
+# so the cabinet does not get too cold.
+MAX_TEMP = 8  # same limit as MAX_TEMP in app.py
+COOLER_OFF_BELOW = 5
+
+# Current state. None = unknown until the first measurement.
+# Only the MQTT thread uses them, so no Lock is needed.
+flap_is_open = None
+cooler_is_on = None
 
 
 def save_measurement(temp, hum, reed):
-    """Gem en måling i tabellen sensordata."""
+    """Save a measurement in the table sensordata."""
     with get_connection() as conn:
         conn.execute(
             "INSERT INTO sensordata (temperatur, luftfugtighed, reed) "
@@ -38,7 +55,7 @@ def save_measurement(temp, hum, reed):
 
 
 def save_actuator(name, value, user_id=None):
-    """Gem en aktuator-kommando (cooler eller servo) i aktuator_log."""
+    """Save an actuator command (solenoid, cooler or servo) in aktuator_log."""
     with get_connection() as conn:
         conn.execute(
             "INSERT INTO aktuator_log (aktuator, vaerdi, bruger_id) "
@@ -48,12 +65,12 @@ def save_actuator(name, value, user_id=None):
 
 
 def send_command(user_id=None, **commands):
-    """Send kommandoer til ESP03 og gem cooler/servo i databasen.
+    """Send commands to ESP03 and save them in aktuator_log.
 
-    Eksempler:
-        send_command(solenoid="ON", user_id=3)
-        send_command(cooler="ON")
-        send_command(servo=90)
+    Examples:
+        send_command(solenoid="ON", user_id=bruger_id)  # open the cabinet
+        send_command(cooler="ON")                       # switch the cooler on
+        send_command(servo=90)                          # open the vent flap
     """
     publish.single(
         COMMAND_TOPIC,
@@ -63,15 +80,58 @@ def send_command(user_id=None, **commands):
         auth={"username": USER, "password": PASSWORD},
     )
     for name, value in commands.items():
-        if name != "solenoid":  # åbninger ligger allerede i adgangslog
+        logging.info("Sendt til ESP03: %s %s", name, value)
+        try:
             save_actuator(name, value, user_id)
+        except Exception:
+            logging.exception("Kunne ikke gemme %s i aktuator_log", name)
+
+
+def control_flap(hum):
+    """Open the vent flap (servo 90) above MAX_HUMIDITY, close it (0) otherwise.
+
+    A command is only sent when the state changes, so ESP03 and
+    aktuator_log are not flooded every 5 seconds.
+    """
+    global flap_is_open
+
+    want_open = hum > MAX_HUMIDITY
+
+    if want_open == flap_is_open:
+        return
+
+    send_command(servo=FLAP_OPEN_ANGLE if want_open else FLAP_CLOSED_ANGLE)
+    flap_is_open = want_open
+    logging.info("Ventilationsklap %s (fugt=%s)", "åben" if want_open else "lukket", hum)
+
+
+def control_cooler(temp):
+    """Switch the cooler on above MAX_TEMP and off below COOLER_OFF_BELOW.
+
+    Between the two limits the cooler keeps its state (hysteresis), so it
+    does not switch on and off all the time. A command is only sent when
+    the state changes.
+    """
+    global cooler_is_on
+
+    if cooler_is_on:
+        want_on = temp >= COOLER_OFF_BELOW  # keep cooling until cold enough
+    else:
+        want_on = temp > MAX_TEMP
+
+    if want_on == cooler_is_on:
+        return
+
+    send_command(cooler="ON" if want_on else "OFF")
+    cooler_is_on = want_on
+    logging.info("Køler %s (temp=%s)", "tændt" if want_on else "slukket", temp)
 
 
 def handle_message(message, on_scan):
-    """Behandl en besked fra ESP32'eren.
+    """Handle a message from the ESP32.
 
-    Beskeden er JSON, fx {"temp": 5.1, "hum": 40, "reed": 0, "uid": "04 A1 B2 C3"}.
-    on_scan kaldes med chipnummeret, hvis der er et.
+    The message is JSON, e.g. {"temp": 5.1, "hum": 40, "reed": 0, "uid": "04 A1 B2 C3"}.
+    on_scan is called with the chip number, if there is one.
     """
     data = json.loads(message)
 
@@ -82,6 +142,8 @@ def handle_message(message, on_scan):
     if temp is not None and hum is not None:
         save_measurement(temp, hum, reed)
         logging.info("Måling gemt: temp=%s hum=%s reed=%s", temp, hum, reed)
+        control_flap(hum)
+        control_cooler(temp)
 
     uid = data.get("uid")
     if uid:
@@ -89,7 +151,7 @@ def handle_message(message, on_scan):
 
 
 def listen(on_scan):
-    """Forbind til brokeren og lyt for evigt. Kører i sin egen tråd."""
+    """Connect to the broker and listen forever. Runs in its own thread."""
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     client.username_pw_set(USER, PASSWORD)
 
@@ -111,5 +173,5 @@ def listen(on_scan):
 
 
 def start_mqtt_thread(on_scan):
-    """Start MQTT-lytteren i en baggrundstråd (daemon)."""
+    """Start the MQTT listener in a background (daemon) thread."""
     threading.Thread(target=listen, args=(on_scan,), daemon=True).start()

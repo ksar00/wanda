@@ -2,6 +2,12 @@ from database.db import get_connection
 
 
 def get_user_by_username(brugernavn: str) -> dict | None:
+    """Get a user and their roles from the database by username.
+
+    Returns a dict with bruger_id, navn, brugernavn, adgangskode_hash and
+    roller (a list of role names), or None if the username does not exist.
+    Used at login.
+    """
     query = """
         SELECT
             b.bruger_id,
@@ -38,6 +44,11 @@ def get_user_by_username(brugernavn: str) -> dict | None:
 
 
 def get_user(bruger_id: int) -> dict | None:
+    """Get a user and their roles from the database by user id.
+
+    Returns the same dict as get_user_by_username, or None if the id does
+    not exist. Used on every request to check the token's user and roles.
+    """
     query = """
         SELECT
             b.bruger_id,

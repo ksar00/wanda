@@ -10,6 +10,7 @@ The MQTT receiver is in mqtt_modtager.py and is started at the bottom of this fi
 
 import logging
 import threading
+from datetime import date
 
 from apiflask import APIFlask
 from flask import jsonify, redirect, render_template, request
@@ -33,7 +34,8 @@ MIN_TEMP = 2
 MAX_TEMP = 8
 MAX_HUMIDITY = 60
 
-
+# Value from the reed switch (door contact) when the cabinet is closed
+REED_CLOSED_VALUE = 1
 
 
 def get_access_log():
@@ -87,12 +89,47 @@ def get_last_access():
     return {"time": tidspunkt.strftime("%Y-%m-%d %H:%M"), "name": navn}
 
 
+def get_patient():
+    """Get the patient (Jens) with age, box number and notes.
+
+    The age is calculated from foedselsdato. Returns a dict with name,
+    birth_date, age, box and notes, or None if there is no patient in
+    the database.
+    """
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT navn, foedselsdato, boks_nr, noter FROM borgere "
+            "ORDER BY borger_id LIMIT 1"
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    name, birth_date, box, notes = row
+    age = None
+    birth_text = None
+    if birth_date is not None:
+        today = date.today()
+        # Subtract 1 if the birthday has not happened yet this year
+        before_birthday = (today.month, today.day) < (birth_date.month, birth_date.day)
+        age = today.year - birth_date.year - before_birthday
+        birth_text = birth_date.strftime("%d-%m-%Y")
+
+    return {
+        "name": name,
+        "birth_date": birth_text,
+        "age": age,
+        "box": box,
+        "notes": notes,
+    }
+
+
 def register_rfid_scan(kort_unikid):
     """Save an RFID scan in adgangslog and open the cabinet if allowed.
 
     Called from mqtt_modtager.py when the ESP32 sends a chip number.
-    Access is only granted if the card exists in rfid_kort, is active
-    and belongs to a user. If granted, the solenoid is switched on for
+    Access is only granted if the card exists in rfid_kort (database), is active
+    and belongs to a user (sygeplejerske, ejer). If granted, the solenoid is switched on for
     5 seconds.
 
     Returns True if access is granted, otherwise False.
@@ -118,21 +155,21 @@ def register_rfid_scan(kort_unikid):
     if godkendt:
         send_command(solenoid="ON", user_id=bruger_id)
         threading.Timer(
-            5, send_command, kwargs={"solenoid": "OFF", "user_id": bruger_id}
+            10, send_command, kwargs={"solenoid": "OFF", "user_id": bruger_id}
         ).start()
 
     return godkendt
 
 
 def get_latest_sensor():
-    """Get the latest data from the table sensordata.
+    """Get the latest data from the table "sensordata".
 
-    Rows without temperature and humidity, e.g. pure RFID data, are skipped.
-    Returns temperature, humidity and time, or None if there are no
-    measurements yet.
+    Rows without temperature and humidity, ex. pure RFID data, are skipped.
+    Returns temperature, humidity, time and door_closed (True/False from the
+    reed switch, None if unknown), or None if there are no measurements yet.
     """
     query = """
-        SELECT temperatur, luftfugtighed, maaletidspunkt
+        SELECT temperatur, luftfugtighed, maaletidspunkt, reed
         FROM sensordata
         WHERE temperatur IS NOT NULL
         AND luftfugtighed IS NOT NULL
@@ -146,16 +183,17 @@ def get_latest_sensor():
     if row is None:
         return None
 
-    temperatur, luftfugtighed, tidspunkt = row
+    temperatur, luftfugtighed, tidspunkt, reed = row
     return {
         "temperature": float(temperatur),
         "humidity": float(luftfugtighed),
         "time": tidspunkt.strftime("%H:%M:%S") if tidspunkt else "-",
+        "door_closed": None if reed is None else reed == REED_CLOSED_VALUE,
     }
 
 
-def get_journal():
-    """Get the 10 latest journal notes from the table journal.
+def get_journal(limit=10):
+    """Get the latest journal notes from the table journal (10 by default).
 
     Returns a list with time, author and text. The newest note comes first.
     """
@@ -164,16 +202,16 @@ def get_journal():
         FROM journal j
         LEFT JOIN brugere b ON j.bruger_id = b.bruger_id
         ORDER BY j.oprettet_dato DESC
-        LIMIT 10
+        LIMIT %s
     """
 
     with get_connection() as conn:
-        rows = conn.execute(query).fetchall()
+        rows = conn.execute(query, (limit,)).fetchall()
 
     return [
         {
             "time": tidspunkt.strftime("%Y-%m-%d %H:%M") if tidspunkt else "-",
-            "author": navn or "Ukendt",
+            "author": navn,
             "text": notat,
         }
         for tidspunkt, navn, notat in rows
@@ -181,7 +219,7 @@ def get_journal():
 
 
 def add_journal_note(bruger_id, tekst):
-    """Save a journal note for the (only) patient.
+    """Save a journal note for the patient.
 
     The note is saved together with the user who wrote it.
     Returns False if there is no patient in the database.
@@ -199,12 +237,14 @@ def add_journal_note(bruger_id, tekst):
 
 
 def get_sensor_status():
-    """Collect sensor values and status for the dashboard and the API.
+    """Collect sensor data and status for the dashboard and the API.
 
     Besides temperature, humidity and time, it calculates:
-    - temperature_ok: the temperature is between MIN_TEMP and MAX_TEMP
-    - cooling: cooling should be on (too warm)
-    - open_flap: the vent flap should be open (too humid)
+    - temperature_ok: the temperature is between MIN_TEMP and MAX_TEMP (2 and 8, called at the beginning of the file)
+    - cooling: cooling should be on (the temperature is above 8)
+    - open_flap: the vent flap should be open (the humidity is above 60%)
+    - humidity_ok: the humidity is at most MAX_HUMIDITY (60%)
+    - door_closed: the cabinet is closed (reed switch), None if unknown
 
     If there are no measurements yet, empty values are returned.
     """
@@ -214,16 +254,32 @@ def get_sensor_status():
         return {
             "temperature": None, "humidity": None, "time": "-",
             "temperature_ok": False, "cooling": False, "open_flap": False,
+            "humidity_ok": False, "door_closed": None,
         }
 
     data["temperature_ok"] = MIN_TEMP <= data["temperature"] <= MAX_TEMP
     data["cooling"] = data["temperature"] > MAX_TEMP
     data["open_flap"] = data["humidity"] > MAX_HUMIDITY
+    data["humidity_ok"] = data["humidity"] <= MAX_HUMIDITY
 
     return data
 
 
-# ---------- Login og roller ----------
+
+def note_error(tekst):
+    """Check a journal note.
+
+    Returns an error text if the note is empty or too long (over 1000
+    characters), otherwise None.
+    """
+    if not tekst:
+        return "Notatet er tomt"
+
+    if len(tekst) > 1000:
+        return "Notatet er for langt (max 1000 tegn)"
+
+    return None
+
 
 def get_logged_in_user():
     """Get the logged-in user from the login cookie.
@@ -246,20 +302,20 @@ def get_logged_in_user():
 
 
 def has_role(user, roles):
-    """Return True if the user has at least one of the roles in the list."""
+    """Return True if the user has at least one of the roles in the list (roller in the database)."""
     return any(role in roles for role in user["roller"])
 
 
 @app.context_processor
 def add_user_to_templates():
-    """Make the logged-in user available in all templates as current_user.
+    """Make the logged in user available in all templates as current_user.
 
     Used in the menu to show "Log ind" or "Log ud".
     """
     return {"current_user": get_logged_in_user()}
 
 
-# ---------- Sider ----------
+
 
 @app.get("/")
 def index():
@@ -346,9 +402,29 @@ def dashboard():
         user=user,
         sensor=get_sensor_status(),
         last=get_last_access(),
+        patient=get_patient(),
         access_log=get_access_log(),
         journal=get_journal(),
         can_see_database=has_role(user, ADMIN_ROLES),
+    )
+
+
+@app.get("/journal")
+def show_journal():
+    """The patient's journal: personal information and all notes.
+
+    Requires login and a role in DATA_ROLES, otherwise the user is sent to login.
+    """
+    user = get_logged_in_user()
+
+    if user is None or not has_role(user, DATA_ROLES):
+        return redirect("/login")
+
+    return render_template(
+        "journal.html",
+        user=user,
+        patient=get_patient(),
+        journal=get_journal(limit=100),
     )
 
 

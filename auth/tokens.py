@@ -1,4 +1,3 @@
-
 import os
 import time
 from pathlib import Path
@@ -12,7 +11,7 @@ from joserfc.jwk import OctKey
 from auth.users import get_user
 
 
-# Henter SECRET_KEY fra database/.env
+#Gets SECRET_KEY from database/.env
 load_dotenv(Path(__file__).resolve().parent.parent / "database" / ".env")
 
 secret = os.getenv("SECRET_KEY")
@@ -22,10 +21,10 @@ if not secret:
 
 SECRET_KEY = OctKey.import_key(secret.encode("utf-8"))
 
-# Tokenets levetid: 30 minutter
+# Token lifespan: 30 minutter
 TOKEN_LIFETIME_SECONDS = 30 * 60
 
-# Krævede oplysninger i JWT
+
 REQUIRED_CLAIMS = jwt.JWTClaimsRegistry(
     exp={"essential": True},
     sub={"essential": True}
@@ -36,7 +35,11 @@ auth = HTTPTokenAuth(scheme="Bearer")
 
 
 def create_token(user_id: int) -> str:
-    """Opretter et JWT-token med 30 minutters levetid."""
+    """Create a JWT token that is valid for 30 minutes.
+
+    The token contains the user's id ("sub") and an expiry time ("exp"),
+    and is signed with SECRET_KEY.
+    """
 
     payload = {
         "sub": str(user_id),
@@ -51,7 +54,10 @@ def create_token(user_id: int) -> str:
 
 
 def read_token(token: str) -> int | None:
-    """Kontrollerer token og returnerer brugerens ID."""
+    """Check a token and return the user's id.
+
+    Returns None if the token is invalid, expired or missing a required claim.
+    """
 
     try:
         claims = jwt.decode(token, SECRET_KEY).claims
@@ -65,7 +71,10 @@ def read_token(token: str) -> int | None:
 
 @auth.verify_token
 def verify_token(token: str) -> dict | None:
-    """Henter brugeren fra databasen ved hver request."""
+    """Get the user from the database on every request.
+
+    Returns the user (with roles), or None if the token is not valid.
+    """
 
     user_id = read_token(token)
 
@@ -77,6 +86,6 @@ def verify_token(token: str) -> dict | None:
 
 @auth.get_user_roles
 def get_user_roles(user: dict) -> list[str]:
-    """Returnerer brugerens roller fra databasen."""
+    """Return the user's roles from the database."""
 
     return user["roller"]
