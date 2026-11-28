@@ -5,7 +5,7 @@ This file contains:
 - the website pages (login, overview, journal, database overview)
 - the API under /api/, which requires a token and a role
 
-The MQTT receiver is in mqtt_.py and is started at the bottom of this file.
+The MQTT receiver is in mqtt_receiver.py and is started at the bottom of this file.
 """
 
 import logging
@@ -15,7 +15,7 @@ from datetime import date
 from apiflask import APIFlask
 from flask import jsonify, redirect, render_template, request
 
-from mqtt_modtager import send_command, start_mqtt_thread
+from mqtt_receiver import send_command, start_mqtt_thread
 from auth.login import check_login
 from auth.tokens import TOKEN_LIFETIME_SECONDS, auth, create_token, read_token
 from auth.users import get_user
