@@ -1,3 +1,6 @@
 .env
 database/.env
 __pycache__/
+secrets.py
+*.log
+.venv/
