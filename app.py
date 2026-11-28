@@ -217,18 +217,14 @@ def add_journal_note(bruger_id, tekst):
     """Save a journal note for the patient.
 
     The note is saved together with the user who wrote it.
-    Returns False if there is no patient in the database.
     """
     query = """
         INSERT INTO journal (borger_id, bruger_id, journalnotat)
         SELECT borger_id, %s, %s FROM borgere ORDER BY borger_id LIMIT 1
-        RETURNING journal_id
     """
 
     with get_connection() as conn:
-        row = conn.execute(query, (bruger_id, tekst)).fetchone()
-
-    return row is not None
+        conn.execute(query, (bruger_id, tekst))
 
 
 def get_sensor_status():
@@ -440,14 +436,14 @@ def new_note():
 
     tekst = request.form.get("text", "").strip()
     error = note_error(tekst)
-
-    if error is None and not add_journal_note(user["bruger_id"], tekst):
-        error = "Der er ingen borger i databasen"
-
+    
     if error:
         return render_template("ny_note.html", error=error, text=tekst), 400
 
+    add_journal_note(user["bruger_id"], tekst)
+    
     logging.info("Journal note saved by %s", user["brugernavn"])
+    
     return redirect("/dashboard")
 
 
@@ -566,8 +562,7 @@ def api_journal():
 def api_add_journal():
     """Save a new journal note.
 
-    Expects JSON with the field "text". Responds 201 on success and 400 if
-    the note is empty, too long, or there is no patient.
+    Expects JSON with the field "text". Responds 201 on success and 400 if the note is empty or too long.
     """
     data = request.get_json(silent=True) or {}
     tekst = str(data.get("text", "")).strip()
@@ -578,9 +573,7 @@ def api_add_journal():
         return jsonify(error=error), 400
 
     user = auth.current_user
-
-    if not add_journal_note(user["bruger_id"], tekst):
-        return jsonify(error="Der er ingen borger i databasen"), 400
+    add_journal_note(user["bruger_id"], tekst)
 
     logging.info("Journal note saved by %s", user["brugernavn"])
     return jsonify(ok=True), 201
