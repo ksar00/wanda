@@ -98,7 +98,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for row in access_log %}
+                    {% for row in access_log[:5] %}
                     <tr>
                         <td>{{ row.time }}</td>
                         <td>{{ row.name }}</td>

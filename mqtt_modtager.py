@@ -7,6 +7,7 @@ Also sends commands to ESP03 (solenoid, cooler, servo).
 import json
 import logging
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from database.db import get_connection
 
 load_dotenv(Path(__file__).resolve().parent / "database" / ".env")
 
-BROKER = os.getenv("MQTT_BROKER", "192.168.4.4")  # Pi'en er selv brokeren
+BROKER = os.getenv("MQTT_BROKER", "127.0.0.1")  # Pi'en er selv brokeren
 PORT = int(os.getenv("MQTT_PORT", "1883"))
 USER = os.getenv("MQTT_USER")
 PASSWORD = os.getenv("MQTT_PASSWORD")
@@ -27,16 +28,22 @@ TOPIC = os.getenv("MQTT_TOPIC", "wanda/test")
 # Skal være samme topic som ESP03 har i secrets.MQTT_TOPIC
 COMMAND_TOPIC = os.getenv("MQTT_COMMAND_TOPIC", "wanda/test")
 
-# Vent flap (servo): open (90) above 60 % humidity, closed (0) at 60 % or below
-FLAP_OPEN_ANGLE = 90
-FLAP_CLOSED_ANGLE = 0
-MAX_HUMIDITY = 60  # same limit as MAX_HUMIDITY in app.py
+# Vent flap (servo): ON (open) above 45 % humidity, OFF (closed) at 45 % or below.
+# The angles for ON and OFF are set on ESP03.
+MAX_HUMIDITY = 45  # same limit as MAX_HUMIDITY in app.py
 
 # Cooler: keeps the temperature between 2 and 8 degrees.
 # It starts above MAX_TEMP and stops at COOLER_OFF_BELOW, well above 2 degrees,
 # so the cabinet does not get too cold.
 MAX_TEMP = 8  # same limit as MAX_TEMP in app.py
 COOLER_OFF_BELOW = 5
+
+# Et gyldigt chipnummer: 4-30 tegn med hex-cifre, mellemrum, kolon eller bindestreg
+# (fx "04 A1 B2 C3" eller "04:A1:B2:C3"). Ret den, hvis ESP01 sender et andet format.
+UID_PATTERN = re.compile(r"^[0-9A-Fa-f :\-]{4,30}$")
+
+# Danish names used in the log messages (the commands themselves are unchanged)
+DISPLAY_NAMES = {"cooler": "kølelement", "solenoid": "solenoide", "servo": "ventilationsklap"}
 
 # Current state. None = unknown until the first measurement.
 # Only the MQTT thread uses them, so no Lock is needed.
@@ -70,7 +77,7 @@ def send_command(user_id=None, **commands):
     Examples:
         send_command(solenoid="ON", user_id=bruger_id)  # open the cabinet
         send_command(cooler="ON")                       # switch the cooler on
-        send_command(servo=90)                          # open the vent flap
+        send_command(servo="ON")                        # open the vent flap
     """
     publish.single(
         COMMAND_TOPIC,
@@ -80,7 +87,7 @@ def send_command(user_id=None, **commands):
         auth={"username": USER, "password": PASSWORD},
     )
     for name, value in commands.items():
-        logging.info("Sendt til ESP03: %s %s", name, value)
+        logging.info("Sendt til ESP03: %s %s", DISPLAY_NAMES.get(name, name), value)
         try:
             save_actuator(name, value, user_id)
         except Exception:
@@ -88,7 +95,7 @@ def send_command(user_id=None, **commands):
 
 
 def control_flap(hum):
-    """Open the vent flap (servo 90) above MAX_HUMIDITY, close it (0) otherwise.
+    """Open the vent flap (servo ON) above MAX_HUMIDITY, close it (OFF) otherwise.
 
     A command is only sent when the state changes, so ESP03 and
     aktuator_log are not flooded every 5 seconds.
@@ -100,7 +107,7 @@ def control_flap(hum):
     if want_open == flap_is_open:
         return
 
-    send_command(servo=FLAP_OPEN_ANGLE if want_open else FLAP_CLOSED_ANGLE)
+    send_command(servo="ON" if want_open else "OFF")
     flap_is_open = want_open
     logging.info("Ventilationsklap %s (fugt=%s)", "åben" if want_open else "lukket", hum)
 
@@ -124,7 +131,7 @@ def control_cooler(temp):
 
     send_command(cooler="ON" if want_on else "OFF")
     cooler_is_on = want_on
-    logging.info("Køler %s (temp=%s)", "tændt" if want_on else "slukket", temp)
+    logging.info("Kølelement %s (temp=%s)", "tændt" if want_on else "slukket", temp)
 
 
 def handle_message(message, on_scan):
@@ -147,7 +154,11 @@ def handle_message(message, on_scan):
 
     uid = data.get("uid")
     if uid:
-        on_scan(str(uid).strip())
+        uid = str(uid).strip()
+        if UID_PATTERN.match(uid):
+            on_scan(uid)
+        else:
+            logging.warning("Ugyldigt chipnummer ignoreret: %r", uid)
 
 
 def listen(on_scan):
