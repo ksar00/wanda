@@ -9,10 +9,8 @@ from werkzeug.security import generate_password_hash
 from database.db import get_connection
 from password_rules import RULES_TEXT, is_strong_password
 
-# Brugernavn: 3-20 tegn, kun små bogstaver, tal, punktum og understreg
 USERNAME_PATTERN = re.compile(r"^[a-z0-9._]{3,20}$")
 
-# Afløsere bruger kun RFID og har ikke login til hjemmesiden
 WEBSITE_ROLES = ("ejer", "sygeplejerske", "projektgruppe")
 
 

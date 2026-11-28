@@ -26,16 +26,13 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
 )
-# Skjul linjerne om hver side-forespørgsel (GET /dashboard osv.)
 logging.getLogger("werkzeug").setLevel(logging.WARNING)
 app = APIFlask(__name__)
 
-# Grænser for medicinskabet
 MIN_TEMP = 2
 MAX_TEMP = 8
 MAX_HUMIDITY = 45
 
-# Value from the reed switch (door contact) when the cabinet is closed
 REED_CLOSED_VALUE = 1
 
 
@@ -111,7 +108,6 @@ def get_patient():
     birth_text = None
     if birth_date is not None:
         today = date.today()
-        # Subtract 1 if the birthday has not happened yet this year
         before_birthday = (today.month, today.day) < (birth_date.month, birth_date.day)
         age = today.year - birth_date.year - before_birthday
         birth_text = birth_date.strftime("%d-%m-%Y")
@@ -141,7 +137,6 @@ def register_rfid_scan(kort_unikid):
             (kort_unikid,),
         ).fetchone()
 
-        # Godkendt kræver et aktivt kort, der hører til en bruger
         bruger_id = row[0] if row else None
         godkendt = bruger_id is not None
 
@@ -152,7 +147,6 @@ def register_rfid_scan(kort_unikid):
 
     logging.info("RFID-scanning: bruger_id=%s godkendt=%s", bruger_id, godkendt)
 
-    # Godkendt kort: åbn skabet i 5 sekunder (kommando til ESP03 -> ESP04)
     if godkendt:
         send_command(solenoid="ON", user_id=bruger_id)
         threading.Timer(
@@ -337,7 +331,6 @@ def login():
     if request.method == "GET":
         return render_template("login.html")
 
-    # API: JSON ind, token ud
     if request.is_json:
         data = request.get_json(silent=True) or {}
 
@@ -526,8 +519,6 @@ def get_table_structure():
 
     return list(tables.values())
 
-
-# ---------- API (kræver token og rolle) ----------
 
 @app.get("/api/me")
 @app.auth_required(auth, roles=DATA_ROLES)

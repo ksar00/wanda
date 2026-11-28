@@ -19,34 +19,23 @@ from database.db import get_connection
 
 load_dotenv(Path(__file__).resolve().parent / "database" / ".env")
 
-BROKER = os.getenv("MQTT_BROKER", "127.0.0.1")  # Pi'en er selv brokeren
+BROKER = os.getenv("MQTT_BROKER", "127.0.0.1")
 PORT = int(os.getenv("MQTT_PORT", "1883"))
 USER = os.getenv("MQTT_USER")
 PASSWORD = os.getenv("MQTT_PASSWORD")
 TOPIC = os.getenv("MQTT_TOPIC", "wanda/test")
 
-# Skal være samme topic som ESP03 har i secrets.MQTT_TOPIC
 COMMAND_TOPIC = os.getenv("MQTT_COMMAND_TOPIC", "wanda/test")
 
-# Vent flap (servo): ON (open) above 45 % humidity, OFF (closed) at 45 % or below.
-# The angles for ON and OFF are set on ESP03.
-MAX_HUMIDITY = 45  # same limit as MAX_HUMIDITY in app.py
+MAX_HUMIDITY = 45
 
-# Cooler: keeps the temperature between 2 and 8 degrees.
-# It starts above MAX_TEMP and stops at COOLER_OFF_BELOW, well above 2 degrees,
-# so the cabinet does not get too cold.
-MAX_TEMP = 8  # same limit as MAX_TEMP in app.py
+MAX_TEMP = 8
 COOLER_OFF_BELOW = 5
 
-# Et gyldigt chipnummer: 4-30 tegn med hex-cifre, mellemrum, kolon eller bindestreg
-# (fx "04 A1 B2 C3" eller "04:A1:B2:C3"). Ret den, hvis ESP01 sender et andet format.
 UID_PATTERN = re.compile(r"^[0-9A-Fa-f :\-]{4,30}$")
 
-# Danish names used in the log messages (the commands themselves are unchanged)
 DISPLAY_NAMES = {"cooler": "kølelement", "solenoid": "solenoide", "servo": "ventilationsklap"}
 
-# Current state. None = unknown until the first measurement.
-# Only the MQTT thread uses them, so no Lock is needed.
 flap_is_open = None
 cooler_is_on = None
 
@@ -122,7 +111,7 @@ def control_cooler(temp):
     global cooler_is_on
 
     if cooler_is_on:
-        want_on = temp >= COOLER_OFF_BELOW  # keep cooling until cold enough
+        want_on = temp >= COOLER_OFF_BELOW
     else:
         want_on = temp > MAX_TEMP
 

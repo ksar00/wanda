@@ -11,7 +11,6 @@ from joserfc.jwk import OctKey
 from auth.users import get_user
 
 
-#Gets SECRET_KEY from database/.env
 load_dotenv(Path(__file__).resolve().parent.parent / "database" / ".env")
 
 secret = os.getenv("SECRET_KEY")
@@ -21,7 +20,6 @@ if not secret:
 
 SECRET_KEY = OctKey.import_key(secret.encode("utf-8"))
 
-# Token lifespan: 30 minutter
 TOKEN_LIFETIME_SECONDS = 30 * 60
 
 
@@ -30,7 +28,6 @@ REQUIRED_CLAIMS = jwt.JWTClaimsRegistry(
     sub={"essential": True}
 )
 
-# Bearer authentication
 auth = HTTPTokenAuth(scheme="Bearer")
 
 

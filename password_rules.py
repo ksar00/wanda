@@ -1,12 +1,11 @@
 import re
 
-# Krav: mindst 12 tegn, lille bogstav, stort bogstav, tal og specialtegn
 PASSWORD_PATTERN = re.compile(
-    r"^(?=.*[a-zæøå])"    # mindst ét lille bogstav
-    r"(?=.*[A-ZÆØÅ])"     # mindst ét stort bogstav
-    r"(?=.*\d)"           # mindst ét tal
-    r"(?=.*[^\w\s])"      # mindst ét specialtegn (fx ! ? # %)
-    r".{12,}$"            # mindst 12 tegn
+    r"^(?=.*[a-zæøå])"
+    r"(?=.*[A-ZÆØÅ])"
+    r"(?=.*\d)"
+    r"(?=.*[^\w\s])"
+    r".{12,}$"
 )
 
 RULES_TEXT = "Mindst 12 tegn med stort og lille bogstav, tal og specialtegn (fx ! ? # %)."
