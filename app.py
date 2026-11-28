@@ -5,7 +5,7 @@ This file contains:
 - the website pages (login, overview, journal, database overview)
 - the API under /api/, which requires a token and a role
 
-The MQTT receiver is in mqtt_modtager.py and is started at the bottom of this file.
+The MQTT receiver is in mqtt_.py and is started at the bottom of this file.
 """
 
 import logging
@@ -128,7 +128,7 @@ def get_patient():
 def register_rfid_scan(kort_unikid):
     """Save an RFID scan in adgangslog and open the cabinet if allowed.
 
-    Called from mqtt_modtager.py when the ESP32 sends a chip number.
+    Called from mqtt_receiver.py when the ESP32 sends a chip number.
     Access is only granted if the card exists in rfid_kort (database), is active
     and belongs to a user (sygeplejerske, ejer). If granted, the solenoid is switched on for
     5 seconds.

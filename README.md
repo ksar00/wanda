@@ -2,7 +2,7 @@
 
 Intelligent medicinskab
 
-ESP32 (sensorer) --MQTT--> Mosquitto (Pi) --> mqtt_modtager.py --> PostgreSQL --> hjemmeside (app.py)
+ESP32 (sensorer) --MQTT--> Mosquitto (Pi) --> mqtt_receiver.py --> PostgreSQL --> hjemmeside (app.py)
 
 - ESP32 (`esp01/`) læser RFID-kort, temperatur, fugt og dørkontakt og sender dem til Pi'en hvert 5. sekund.
 - Raspberry Pi kører Mosquitto, databasen og hjemmesiden.
@@ -21,7 +21,7 @@ ESP32 (sensorer) --MQTT--> Mosquitto (Pi) --> mqtt_modtager.py --> PostgreSQL --
 
 
 | `app.py` = Webserver og API |
-| `mqtt_modtager.py` = Modtager data fra ESP32 og gemmer dem |
+| `mqtt_receiver.py` = Modtager data fra ESP32 og gemmer dem |
 | `auth/` = Login, tokens og roller |
 | `database/`= Databaseforbindelse, `schema.sql` og `.env` |
 | `esp01/` = Kode til ESP32 (MicroPython) |
