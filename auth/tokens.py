@@ -16,7 +16,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / "database" / ".env")
 secret = os.getenv("SECRET_KEY")
 
 if not secret:
-    raise RuntimeError("SECRET_KEY mangler i database/.env")
+    raise RuntimeError("SECRET_KEY is missing in database/.env")
 
 SECRET_KEY = OctKey.import_key(secret.encode("utf-8"))
 

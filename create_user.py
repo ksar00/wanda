@@ -27,7 +27,7 @@ def create_user(name, username, role, password):
                 "SELECT rolle_id FROM roller WHERE rolle_navn = %s", (role,)
             ).fetchone()
             if role_row is None:
-                raise ValueError(f"Rollen '{role}' findes ikke i tabellen roller")
+                raise ValueError(f"The role '{role}' does not exist in the table roller")
 
             user_id = conn.execute(
                 "INSERT INTO brugere (navn, brugernavn, adgangskode_hash) "

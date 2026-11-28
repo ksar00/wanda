@@ -34,8 +34,6 @@ COOLER_OFF_BELOW = 5
 
 UID_PATTERN = re.compile(r"^[0-9A-Fa-f :\-]{4,30}$")
 
-DISPLAY_NAMES = {"cooler": "kølelement", "solenoid": "solenoide", "servo": "ventilationsklap"}
-
 flap_is_open = None
 cooler_is_on = None
 
@@ -76,11 +74,11 @@ def send_command(user_id=None, **commands):
         auth={"username": USER, "password": PASSWORD},
     )
     for name, value in commands.items():
-        logging.info("Sendt til ESP03: %s %s", DISPLAY_NAMES.get(name, name), value)
+        logging.info("Sent to ESP03: %s %s", name, value)
         try:
             save_actuator(name, value, user_id)
         except Exception:
-            logging.exception("Kunne ikke gemme %s i aktuator_log", name)
+            logging.exception("Could not save %s in aktuator_log", name)
 
 
 def control_flap(hum):
@@ -98,7 +96,7 @@ def control_flap(hum):
 
     send_command(servo="ON" if want_open else "OFF")
     flap_is_open = want_open
-    logging.info("Ventilationsklap %s (fugt=%s)", "åben" if want_open else "lukket", hum)
+    logging.info("Vent flap %s (humidity=%s)", "open" if want_open else "closed", hum)
 
 
 def control_cooler(temp):
@@ -120,7 +118,7 @@ def control_cooler(temp):
 
     send_command(cooler="ON" if want_on else "OFF")
     cooler_is_on = want_on
-    logging.info("Kølelement %s (temp=%s)", "tændt" if want_on else "slukket", temp)
+    logging.info("Cooler %s (temp=%s)", "on" if want_on else "off", temp)
 
 
 def handle_message(message, on_scan):
@@ -137,7 +135,7 @@ def handle_message(message, on_scan):
 
     if temp is not None and hum is not None:
         save_measurement(temp, hum, reed)
-        logging.info("Måling gemt: temp=%s hum=%s reed=%s", temp, hum, reed)
+        logging.info("Measurement saved: temp=%s hum=%s reed=%s", temp, hum, reed)
         control_flap(hum)
         control_cooler(temp)
 
@@ -147,7 +145,7 @@ def handle_message(message, on_scan):
         if UID_PATTERN.match(uid):
             on_scan(uid)
         else:
-            logging.warning("Ugyldigt chipnummer ignoreret: %r", uid)
+            logging.warning("Invalid chip number ignored: %r", uid)
 
 
 def listen(on_scan):
@@ -157,13 +155,13 @@ def listen(on_scan):
 
     def on_connect(client, userdata, flags, reason_code, properties):
         client.subscribe(TOPIC)
-        logging.info("MQTT forbundet, lytter på %s", TOPIC)
+        logging.info("MQTT connected, listening on %s", TOPIC)
 
     def on_message(client, userdata, msg):
         try:
             handle_message(msg.payload.decode("utf-8"), on_scan)
         except Exception:
-            logging.exception("Fejl i MQTT-besked")
+            logging.exception("Error in MQTT message")
 
     client.on_connect = on_connect
     client.on_message = on_message

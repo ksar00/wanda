@@ -9,7 +9,7 @@ def create_user(navn: str, brugernavn: str, adgangskode: str) -> int:
     """
 
     if not navn.strip() or not brugernavn.strip() or not adgangskode:
-        raise ValueError("Alle felter skal udfyldes.")
+        raise ValueError("All fields must be filled in.")
 
     password_hash = generate_password_hash(adgangskode)
 

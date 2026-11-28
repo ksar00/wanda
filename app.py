@@ -145,7 +145,7 @@ def register_rfid_scan(kort_unikid):
             (bruger_id, kort_unikid, godkendt),
         )
 
-    logging.info("RFID-scanning: bruger_id=%s godkendt=%s", bruger_id, godkendt)
+    logging.info("RFID scan: bruger_id=%s granted=%s", bruger_id, godkendt)
 
     if godkendt:
         send_command(solenoid="ON", user_id=bruger_id)
@@ -447,7 +447,7 @@ def new_note():
     if error:
         return render_template("ny_note.html", error=error, text=tekst), 400
 
-    logging.info("Journalnotat gemt af %s", user["brugernavn"])
+    logging.info("Journal note saved by %s", user["brugernavn"])
     return redirect("/dashboard")
 
 
@@ -582,7 +582,7 @@ def api_add_journal():
     if not add_journal_note(user["bruger_id"], tekst):
         return jsonify(error="Der er ingen borger i databasen"), 400
 
-    logging.info("Journalnotat gemt af %s", user["brugernavn"])
+    logging.info("Journal note saved by %s", user["brugernavn"])
     return jsonify(ok=True), 201
 
 
@@ -594,7 +594,7 @@ def api_database():
 
 
 if __name__ == "__main__":
-    logging.info("W.A.N.D.A. starter")
+    logging.info("W.A.N.D.A. starting")
 
   
     start_mqtt_thread(register_rfid_scan)
