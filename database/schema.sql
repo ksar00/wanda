@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS journal (
 CREATE TABLE IF NOT EXISTS rfid_kort (
     kort_id       SERIAL PRIMARY KEY,
     bruger_id     INTEGER REFERENCES brugere(bruger_id),
-    kort_unikid   TEXT NOT NULL UNIQUE,           chippens nummer
+    kort_unikid   TEXT NOT NULL UNIQUE,           -- chippens nummer
     aktiv         BOOLEAN DEFAULT TRUE
 );
 
@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS sensordata (
     temperatur      NUMERIC(5,2),
     luftfugtighed   NUMERIC(5,2),
     maaletidspunkt  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    reed            INTEGER    dørmaget: 1 = lukket, 0 = åben
+    reed            INTEGER    -- dørmaget: 1 = lukket, 0 = åben
 );
 
 
