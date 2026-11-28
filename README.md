@@ -3,7 +3,7 @@
 Intelligent medicinskab til hjemmeplejen. Skabet åbnes med et RFID-kort, og temperatur, luftfugtighed og dørens status bliver gemt, så de kan ses på en hjemmeside.
 
 ```
-ESP32 (sensorer) --MQTT--> Mosquitto (Pi) --> mqtt_modtager.py --> PostgreSQL --> hjemmeside (app.py)
+ESP32 (sensorer) --MQTT--> Mosquitto (Pi) --> mqtt_receiver.py --> PostgreSQL --> hjemmeside (app.py)
 ```
 
 - **ESP32 01** (`esp_01/`) læser RFID-kort, temperatur, luftfugtighed og dørkontakt og sender dem til Pi'en hvert 5. sekund.
@@ -25,7 +25,7 @@ ESP32 (sensorer) --MQTT--> Mosquitto (Pi) --> mqtt_modtager.py --> PostgreSQL --
 | Mappe / fil | Indhold |
 |---|---|
 | `app.py` | Webserver og API |
-| `mqtt_modtager.py` | Modtager data fra ESP32 og gemmer dem i databasen |
+| `mqtt_reciever.py` | Modtager data fra ESP32 og gemmer dem i databasen |
 | `create_user.py` | Opretter en ny bruger med en rolle |
 | `password_rules.py` | Krav til adgangskoder |
 | `auth/` | Login, tokens og roller |
