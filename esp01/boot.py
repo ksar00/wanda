@@ -3,6 +3,12 @@
 Handles Wi-Fi connection, automated captive-portal login on the 'EK-PUBLIC'
 network, device reset on connection failure, and initialization of the global
 MQTT client instance used by main.py.
+
+Credits & License:
+    The Wi-Fi connection and EK-PUBLIC captive-portal login logic is adapted
+    from boot.py by Kevin Lindemark Holm (Copyright 2024 Kevin Lindemark):
+    https://github.com/EK-IT-TEKNOLOG/ThingsBoard_RPC_Micropython/blob/main/boot.py
+    Licensed under the GNU General Public License v2.0 (GPL-2.0).
 """
 
 import gc
@@ -24,6 +30,8 @@ def do_connect():
 
     Waits up to 10 seconds for a connection before timing out. Resets the
     microcontroller if an unexpected network exception occurs.
+
+    Adapted from Kevin Lindemark Holm (EK-IT-TEKNOLOG).
 
     Returns:
         network.WLAN: The configured WLAN station interface instance.
