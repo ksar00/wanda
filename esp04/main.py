@@ -1,46 +1,40 @@
-# main.py (ESP04: Controls Solenoid and Cooler via UART from ESP03)
+"""Main entry point for ESP04.
+
+Listens for newline-delimited actuator commands sent over UART from ESP03 and
+switches the digital output pins driving the solenoid lock (GPIO 26) and the
+Peltier cooling module (GPIO 27).
+"""
+
 from machine import Pin
 import time
 from library.esp32_link import ESP32Link
 
-# --- PIN CONFIGURATION ---
 SOLENOID_PIN = 26
 COOLER_PIN = 27
 
-# Initialize pins and make sure both are off at startup
 solenoid = Pin(SOLENOID_PIN, Pin.OUT)
 cooler = Pin(COOLER_PIN, Pin.OUT)
 solenoid.off()
 cooler.off()
 
-# Initialize UART connection to ESP03
 link = ESP32Link(uart_id=2, tx_pin=17, rx_pin=16, baudrate=115200)
 
-print("[+] ESP04 started: Waiting for commands from ESP03...")
-
 while True:
-    aktuator1 = link.modtag()
+    raw_msg = link.modtag()
 
-    if aktuator1 is not None:
-        print("Received from ESP03:", aktuator1)
+    if raw_msg is not None:
+        for line in raw_msg.splitlines():
+            cmd = line.strip().upper()
+            if not cmd:
+                continue
 
-        # --- Solenoid Control ---
-        if aktuator1 == "SOLENOID_ON":
-            solenoid.on()
-            print("[+] Solenoid: ON")
-        elif aktuator1 == "SOLENOID_OFF":
-            solenoid.off()
-            print("[-] Solenoid: OFF")
-
-        # --- Cooler Control ---
-        elif aktuator1 == "COOLER_ON":
-            cooler.on()
-            print("[+] Cooler: ON")
-        elif aktuator1 == "COOLER_OFF":
-            cooler.off()
-            print("[-] Cooler: OFF")
-
-        else:
-            print("[?] Unknown command:", aktuator1)
+            if cmd == "SOLENOID_ON":
+                solenoid.on()
+            elif cmd == "SOLENOID_OFF":
+                solenoid.off()
+            elif cmd == "COOLER_ON":
+                cooler.on()
+            elif cmd == "COOLER_OFF":
+                cooler.off()
 
     time.sleep_ms(20)
