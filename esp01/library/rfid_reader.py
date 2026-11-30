@@ -1,10 +1,16 @@
+"""High-level SPI wrapper for reading 13.56 MHz RFID tags with an MFRC522 module."""
+
 from machine import Pin, SPI
 import time
 from library.mfrc522 import MFRC522
 
 
 class RFIDReader:
-    """Detect RFID cards using an MFRC522 reader."""
+    """Manage SPI initialization and tag detection for an MFRC522 RFID reader.
+
+    Configures hardware reset and chip-select pins, initializes the SPI bus,
+    and exposes helper methods to read single RFID tags or poll continuously.
+    """
 
     def __init__(
         self,
@@ -16,7 +22,17 @@ class RFIDReader:
         spi_id=2,
         baudrate=2500000,
     ):
-        """Initialize the reset pin, SPI bus, and MFRC522 reader."""
+        """Initialize the reset pin, SPI bus, and underlying MFRC522 driver.
+
+        Args:
+            sck (int): GPIO pin number for SPI clock (SCK). Defaults to 18.
+            mosi (int): GPIO pin number for SPI master-out slave-in. Defaults to 23.
+            miso (int): GPIO pin number for SPI master-in slave-out. Defaults to 19.
+            cs (int): GPIO pin number for SPI chip select (SDA/SS). Defaults to 5.
+            rst (int): GPIO pin number for hardware reset (RST). Defaults to 22.
+            spi_id (int): Hardware SPI bus identifier on the ESP32. Defaults to 2.
+            baudrate (int): SPI clock frequency in Hz. Defaults to 2500000.
+        """
         self.rst_pin = Pin(rst, Pin.OUT)
         self.rst_pin.value(1)
         time.sleep_ms(50)
@@ -37,13 +53,30 @@ class RFIDReader:
         self.scanned_cards = []
 
     def _format_tag_type(self, tag_type):
-        """Format the tag type as a hexadecimal string."""
+        """Convert a raw tag type response into a hexadecimal string.
+
+        Args:
+            tag_type (int | bytes | list[int]): Raw ATQA tag type value
+                returned by MFRC522.request().
+
+        Returns:
+            str: Formatted hexadecimal string (e.g., '0x0004').
+        """
         if isinstance(tag_type, int):
             return f"0x{tag_type:04X}"
         return f"0x{tag_type[0]:02X}{tag_type[1]:02X}"
 
     def read_card(self):
-        """Read one card and return its UID and tag type, or None if absent."""
+        """Poll for an RFID tag and extract its UID and formatted tag type.
+
+        Sends a REQA/REQIDL request followed by an anti-collision read if a tag
+        is present within the antenna field.
+
+        Returns:
+            dict | None: A dictionary with keys 'uid' (space-separated uppercase
+                hex bytes) and 'tag_type' (hex string), or None if no valid tag
+                is detected.
+        """
         status, tag_type = self.reader.request(self.reader.REQIDL)
 
         if status == self.reader.OK:
@@ -58,7 +91,14 @@ class RFIDReader:
         return None
 
     def scan_forever(self, poll_ms=100, cooldown_s=1):
-        """Poll continuously for cards without writing to standard output."""
+        """Continuously poll the reader for RFID tags in an infinite loop.
+
+        Args:
+            poll_ms (int): Delay in milliseconds between polling attempts.
+                Defaults to 100.
+            cooldown_s (int | float): Delay in seconds after a successful card
+                read to prevent rapid duplicate reads. Defaults to 1.
+        """
         while True:
             card = self.read_card()
 
