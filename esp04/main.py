@@ -20,7 +20,7 @@ cooler.off()
 link = ESP32Link(uart_id=2, tx_pin=17, rx_pin=16, baudrate=115200)
 
 while True:
-    raw_msg = link.modtag()
+    raw_msg = link.receive()
 
     if raw_msg is not None:
         for line in raw_msg.splitlines():
