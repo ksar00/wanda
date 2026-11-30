@@ -1,4 +1,10 @@
-# main.py
+"""Main entry point for ESP01.
+
+Coordinates RFID tag scanning via SPI, receives environmental sensor readings
+(temperature, humidity, and reed switch state) over UART from ESP02, and
+publishes JSON payloads to the Raspberry Pi via MQTT.
+"""
+
 import time
 import ujson
 import secrets
@@ -12,51 +18,49 @@ temp = None
 hum = None
 reed = None
 
-SEND_INTERVAL_MS = 5000  # 5 seconds (5,000 milliseconds)
+SEND_INTERVAL_MS = 5000
 last_check = time.ticks_ms()
 
 
 def publish_mqtt(data_dict):
+    """Encode a dictionary as a UTF-8 JSON payload and publish it via MQTT.
+
+    Args:
+        data_dict (dict): Key-value pairs containing sensor metrics and/or
+            the scanned RFID card UID to transmit to the Raspberry Pi.
+    """
     payload = ujson.dumps(data_dict)
 
     if mqtt is not None:
         try:
             mqtt.publish(secrets.MQTT_TOPIC, payload.encode("utf-8"))
-            print("[+] Sent to Raspberry Pi:", payload)
-        except Exception as e:
-            print("[-] Error sending to MQTT:", e)
+        except Exception:
+            pass
 
-
-print("[+] main.py started: Sending UID on scan & sensor data every 5 seconds...")
 
 while True:
-    # --- STEP 1: Receive UART (temp, hum, reed) ---
     sensor2 = link.modtag()
     if sensor2 is not None:
         parts = sensor2.split(",")
         if len(parts) == 3:
             try:
-                temp = float(parts[0].strip())
-                hum = float(parts[1].strip())
-                reed = int(parts[2].strip())
-                print(f"Received UART -> Temp: {temp}, Hum: {hum}, Reed: {reed}")
+                temp = float(parts.strip())
+                hum = float(parts.strip())
+                reed = int(parts.strip())
             except ValueError:
-                print("[-] Invalid numbers on UART:", sensor2)
+                pass
 
-    # --- STEP 2: Read RFID & Send UID Immediately ---
     card = rfid.read_card()
     if card is not None:
         uid = card["uid"]
-        print("Scanned RFID UID:", uid)
         publish_mqtt({
             "uid": uid,
             "temp": temp,
             "hum": hum,
             "reed": reed
         })
-        time.sleep(1.0)  # Short cooldown to prevent duplicate scans
+        time.sleep(1.0)
 
-    # --- STEP 3: Send sensor data only every 5 seconds (no UID) ---
     now = time.ticks_ms()
     if time.ticks_diff(now, last_check) >= SEND_INTERVAL_MS:
         publish_mqtt({
