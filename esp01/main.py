@@ -39,14 +39,14 @@ def publish_mqtt(data_dict):
 
 
 while True:
-    sensor2 = link.modtag()
+    sensor2 = link.receive()
     if sensor2 is not None:
         parts = sensor2.split(",")
         if len(parts) == 3:
             try:
-                temp = float(parts.strip())
-                hum = float(parts.strip())
-                reed = int(parts.strip())
+                temp = float(parts[0].strip())
+                hum = float(parts[1].strip())
+                reed = int(parts[2].strip())
             except ValueError:
                 pass
 
