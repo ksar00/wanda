@@ -1,3 +1,12 @@
+"""MicroPython SPI driver for the Sainsmart 1.8" ST7735 TFT LCD display.
+
+Credits:
+    Translated from the ST7735 sample code by Guy Carver (GuyCarver) and
+    modified for micropython-esp32 by boochow:
+    https://github.com/boochow/MicroPython-ST7735/blob/master/ST7735.py
+"""
+
+
 #driver for Sainsmart 1.8" TFT display ST7735
 #Translated by Guy Carver from the ST7735 sample code.
 #Modirfied for micropython-esp32 by boochow 
