@@ -1,4 +1,10 @@
-# -*- coding: utf-8 -*-
+"""Boot script for ESP32 devices.
+
+Handles Wi-Fi connection, automated captive-portal login on the 'EK-PUBLIC'
+network, device reset on connection failure, and initialization of the global
+MQTT client instance used by main.py.
+"""
+
 import gc
 gc.collect()
 import network
@@ -14,7 +20,14 @@ password = secrets.PASSWORD
 
 
 def do_connect():
-    """Connect the device to the configured Wi-Fi network."""
+    """Activate station mode and connect the ESP32 to the configured Wi-Fi network.
+
+    Waits up to 10 seconds for a connection before timing out. Resets the
+    microcontroller if an unexpected network exception occurs.
+
+    Returns:
+        network.WLAN: The configured WLAN station interface instance.
+    """
     wlan = network.WLAN(network.STA_IF)
     wlan.active(True)
     try:
@@ -24,7 +37,7 @@ def do_connect():
             while not wlan.isconnected():
                 if ticks_ms() - start > 10000:
                     break
-    except Exception as error:
+    except Exception:
         reset()
     return wlan
 
@@ -62,7 +75,12 @@ elif not wlan.isconnected():
 
 
 def connect_mqtt():
-    """Connect to the configured MQTT broker and return the MQTT client."""
+    """Instantiate and connect an MQTT client using credentials from secrets.py.
+
+    Returns:
+        MQTTClient | None: A connected MQTTClient instance if successful, or
+            None if the broker connection fails.
+    """
     try:
         client = MQTTClient(
             client_id=secrets.MQTT_CLIENT_ID,
@@ -73,7 +91,7 @@ def connect_mqtt():
         )
         client.connect()
         return client
-    except Exception as error:
+    except Exception:
         return None
 
 
