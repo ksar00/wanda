@@ -1,3 +1,13 @@
+"""MicroPython driver for the MFRC522 13.56 MHz RFID reader module.
+
+Credits & License:
+    Originally written by Stefan Wendler (wendlers) for MicroPython:
+    https://github.com/wendlers/micropython-mfrc522/blob/master/mfrc522.py
+    ESP32 SPI adaptation based on Tasm-Devil/micropython-mfrc522-esp32:
+    https://github.com/Tasm-Devil/micropython-mfrc522-esp32
+    Licensed under the MIT License.
+"""
+
 from machine import Pin, SPI
 from os import uname
 
