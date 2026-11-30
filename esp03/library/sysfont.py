@@ -1,3 +1,11 @@
+"""5x8 monochrome bitmap system font dictionary for MicroPython TFT displays.
+
+Credits:
+    Created by Guy Carver (GuyCarver) for MicroPython display drivers:
+    https://github.com
+"""
+
+
 #Font used for ST7735 display.
 
 #Each character uses 5 bytes.
