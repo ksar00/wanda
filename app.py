@@ -592,4 +592,4 @@ if __name__ == "__main__":
   
     start_mqtt_thread(register_rfid_scan)
 
-    app.run(host="0.0.0.0", port=5000)
+    app.run(host="192.168.4.4", port=5000)
